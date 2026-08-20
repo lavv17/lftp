@@ -42,6 +42,8 @@ CDECL_BEGIN
 #include "human.h"
 CDECL_END
 
+static const unsigned MAX_TORRENT_METADATA_SIZE=10000000;
+
 static ResType torrent_vars[] = {
    {"torrent:port-range", "6881-6889", ResMgr::RangeValidate, ResMgr::NoClosure},
    {"torrent:max-peers", "60", ResMgr::UNumberValidate},
@@ -708,7 +710,7 @@ void Torrent::FetchMetadataFromURL(const char *url)
    }
    LogNote(9,"Retrieving meta-data from `%s'...\n",url);
    FileCopyPeer *metainfo_src=new FileCopyPeerFA(&u,FA::RETRIEVE);
-   FileCopyPeer *metainfo_dst=new FileCopyPeerMemory(10000000);
+   FileCopyPeer *metainfo_dst=new FileCopyPeerMemory(MAX_TORRENT_METADATA_SIZE);
    metainfo_copy=new FileCopy(metainfo_src,metainfo_dst,false);
 }
 
@@ -2970,7 +2972,13 @@ void TorrentPeer::HandleExtendedMessage(PacketExtended *pp)
 	 msg_ext_metadata=m->lookup_int("ut_metadata");
 	 msg_ext_pex=m->lookup_int("ut_pex");
       }
-      metadata_size=parent->metadata_size=pp->data->lookup_int("metadata_size");
+      long long peer_metadata_size=pp->data->lookup_int("metadata_size");
+      if(peer_metadata_size<0
+      || (unsigned long long)peer_metadata_size>MAX_TORRENT_METADATA_SIZE) {
+	 SetError("invalid metadata size");
+	 return;
+      }
+      metadata_size=parent->metadata_size=(size_t)peer_metadata_size;
       upload_only=pp->data->lookup_int("upload_only");
 
       if(!parent->HasMetadata() && !msg_ext_metadata) {
@@ -3056,12 +3064,25 @@ void TorrentPeer::HandleExtendedMessage(PacketExtended *pp)
 	       if(offset==parent->md_download.length()) {
 		  BeNode *b_size=pp->data->lookup("total_size",BeNode::BE_INT);
 		  if(b_size) {
-		     if(metadata_size && metadata_size!=(size_t)b_size->num) {
+		     long long total_size=b_size->num;
+		     if(total_size<=0
+		     || (unsigned long long)total_size>MAX_TORRENT_METADATA_SIZE) {
+			SetError("invalid metadata size");
+			return;
+		     }
+		     if(metadata_size && metadata_size!=(size_t)total_size) {
 			SetError("metadata_size mismatch with total_size");
 			return;
 		     }
-		     metadata_size=b_size->num;
+		     metadata_size=(size_t)total_size;
 		     parent->metadata_size=metadata_size;
+		  }
+		  if(!metadata_size
+		  || parent->md_download.length()>metadata_size
+		  || pp->appendix.length()>Torrent::BLOCK_SIZE
+		  || pp->appendix.length()>metadata_size-parent->md_download.length()) {
+		     SetError("metadata block exceeds metadata size");
+		     return;
 		  }
 		  parent->md_download.append(pp->appendix);
 		  if(pp->appendix.length()<Torrent::BLOCK_SIZE)
