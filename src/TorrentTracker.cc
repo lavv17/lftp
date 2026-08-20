@@ -36,6 +36,8 @@
 #include "misc.h"
 #include "plural.h"
 
+static const int MAX_TRACKER_RESPONSE_SIZE=10000000;
+
 void TorrentTracker::AddURL(const char *url)
 {
    LogNote(4,"Tracker URL is `%s'",url);
@@ -209,6 +211,12 @@ int HttpTracker::HandleTrackerReply()
       tracker_reply=0;
       return MOVED;
    }
+   if(tracker_reply->Size()>MAX_TRACKER_RESPONSE_SIZE) {
+      SetError("tracker response too large");
+      t_session->Close();
+      tracker_reply=0;
+      return MOVED;
+   }
    if(!tracker_reply->Eof())
       return STALL;
    t_session->Close();
@@ -355,6 +363,7 @@ void HttpTracker::SendTrackerRequest(const char *event)
    t_session->Open(url::path_ptr(request),FA::RETRIEVE);
    t_session->SetFileURL(request);
    tracker_reply=new IOBufferFileAccess(t_session);
+   tracker_reply->SetMaxBuffered(MAX_TRACKER_RESPONSE_SIZE+1);
 }
 
 
