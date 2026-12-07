@@ -477,13 +477,13 @@ private:
       NameAttrs *names;
       bool eof;
    public:
-      Reply_NAME(int pv) : Packet(SSH_FXP_NAME) { protocol_version=pv; eof=false; }
+      Reply_NAME(int pv) : Packet(SSH_FXP_NAME) { protocol_version=pv; count=0; names=0; eof=false; }
       ~Reply_NAME() { delete[] names; }
       unpack_status_t Unpack(const Buffer *b);
       int GetCount() { return count; }
       const NameAttrs *GetNameAttrs(int index)
 	 {
-	    if(index>count)
+	    if(index<0 || index>=count)
 	       return 0;
 	    return &names[index];
 	 }

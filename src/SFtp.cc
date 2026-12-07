@@ -995,6 +995,8 @@ void SFtp::HandleExpect(Expect *e)
       if(reply->TypeIs(SSH_FXP_NAME)) {
 	 Reply_NAME *r=(Reply_NAME*)reply;
 	 const NameAttrs *a=r->GetNameAttrs(0);
+	 if(!a)
+	    break;
 	 LogNote(9,"file info: symlink=%s",a->name.get());
 	 if(mode==ARRAY_INFO)
 	 {
@@ -1576,6 +1578,9 @@ SFtp::unpack_status_t SFtp::Reply_NAME::Unpack(const Buffer *b)
    int *offset=&unpacked;
    int limit=length+4;
    UNPACK32(count);
+   // each entry needs at least a name length and the attribute flags
+   if(count<0 || count>(limit-*offset)/8)
+      return UNPACK_WRONG_FORMAT;
    names=new NameAttrs[count];
    for(int i=0; i<count; i++)
    {
