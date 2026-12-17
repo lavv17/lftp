@@ -420,7 +420,8 @@ char * calculate_netkey_response( const char* pass,
   static char response[32];
 
   passtokey( key, pass );
-  strcpy( response, challenge );
+  strncpy( response, challenge, sizeof(response)-1 );
+  response[sizeof(response)-1] = '\0';
   netcrypt( key, response );
 
   return response;
