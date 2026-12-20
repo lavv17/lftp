@@ -809,7 +809,7 @@ FileAccess *FileAccess::GetNewLocationFA() const
 {
    if(!location)
       return 0;
-   ParsedURL url(location,true);
+   ParsedURL url(location,true,true,false);
    if(!url.proto)
       return 0;
    return FileAccess::New(&url,true);

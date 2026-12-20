@@ -43,15 +43,23 @@
 static bool valid_slot(const char *s);
 static bool valid_bm(const char *s);
 
-ParsedURL::ParsedURL(const char *url,bool proto_required,bool use_rfc1738)
+// bm:// and slot:// also select a local bookmark or slot.
+static bool is_alias_scheme(const char *s,size_t len)
 {
-   parse(url,proto_required,use_rfc1738);
+   return (len==2 && !strncmp(s,"bm",2)) || (len==4 && !strncmp(s,"slot",4));
+}
+
+ParsedURL::ParsedURL(const char *url,bool proto_required,bool use_rfc1738,bool local_aliases)
+{
+   parse(url,proto_required,use_rfc1738,local_aliases);
 }
 ParsedURL::~ParsedURL()
 {
 }
 
-void ParsedURL::parse(const char *url,bool proto_required,bool use_rfc1738)
+// local_aliases=false is for text that came from a server: bm: and slot: then
+// name nothing local and are parsed like any other text.
+void ParsedURL::parse(const char *url,bool proto_required,bool use_rfc1738,bool local_aliases)
 {
    orig_url.set(url);
    xstring_c connect;
@@ -59,7 +67,8 @@ void ParsedURL::parse(const char *url,bool proto_required,bool use_rfc1738)
    const char *scan=base;
    while(is_ascii_alpha(*scan))
       scan++;
-   if(scan[0]==':' && scan[1]=='/' && scan[2]=='/')
+   if(scan[0]==':' && scan[1]=='/' && scan[2]=='/'
+   && (local_aliases || !is_alias_scheme(base,scan-base)))
    {
       // found protocol
       proto.nset(base,scan-base);
@@ -77,7 +86,7 @@ void ParsedURL::parse(const char *url,bool proto_required,bool use_rfc1738)
       host.set("localhost");
       goto decode;
    }
-   else if(scan[0]==':'
+   else if(local_aliases && scan[0]==':'
    && ((!strncmp(base,"slot:",5) && valid_slot(scan+1))
        || (!strncmp(base,"bm:",3) && valid_bm(scan+1))))
    {
@@ -191,6 +200,9 @@ decode:
    host.url_decode();
    path.url_decode();
 
+   if(!local_aliases)
+      return;
+
    if(!xstrcmp(proto,"slot"))
    {
       const FileAccess *fa=ConnectionSlot::FindSession(host);
@@ -233,7 +245,7 @@ decode:
       }
       else
 	 new_url=url_file(bm,path+(path && path[0]=='/'));
-      parse(new_url,proto_required,use_rfc1738);
+      parse(new_url,proto_required,use_rfc1738,true);
    }
 }
 
@@ -418,8 +430,8 @@ const char *url::remove_password(const char *url)
    return xstring::format("%.*s%s",start-1,url,url+start+len);
 }
 
-bool url::is_url(const char *p)
+bool url::is_url(const char *p,bool local_aliases)
 {
-   ParsedURL url(p,true);
+   ParsedURL url(p,true,true,local_aliases);
    return url.proto!=0;
 }

@@ -1075,7 +1075,7 @@ void Http::HandleHeaderLine(const char *name,const char *value)
 	 location_mode=RETRIEVE;
 
       if(location_mode!=QUOTE_CMD) {
-	 ParsedURL url(location,true);
+	 ParsedURL url(location,true,true,false);
 	 location_file.set(url.path);
       } else {
 	 xstring &tmp=xstring::get_tmp(file,file.instr(' ')+1);
@@ -1985,7 +1985,7 @@ system_error:
 
 void Http::HandleRedirection()
 {
-   bool is_url=(location && url::is_url(location));
+   bool is_url=(location && url::is_url(location,false));
    if(location && !is_url
    && mode==QUOTE_CMD && !strncasecmp(file,"POST ",5)
    && tunnel_state!=TUNNEL_WAITING)
@@ -2020,7 +2020,7 @@ void Http::HandleRedirection()
       }
       location.set(new_location);
    } else if(is_url && !hftp) {
-      ParsedURL url(location);
+      ParsedURL url(location,false,true,false);
       if(url.proto.eq(GetProto()) && !xstrcasecmp(url.host,hostname)
       && user && !url.user) {
 	 // use the same user name after redirect to the same site.

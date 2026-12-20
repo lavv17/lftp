@@ -849,7 +849,7 @@ static int parse_html(const char *buf,int buf_len,bool eof,const Ref<Buffer>& li
    bool base_href_applied=false;
 
 parse_url_again:
-   ParsedURL link_url(link_target,/*proto_required=*/true);
+   ParsedURL link_url(link_target,/*proto_required=*/true,/*use_rfc1738=*/true,/*local_aliases=*/false);
    if(link_url.proto)
    {
       if(!prefix)

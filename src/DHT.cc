@@ -204,7 +204,7 @@ int DHT::Do()
    }
    if(!state_io && !resolver && bootstrap_nodes.count()>0) {
       xstring &b=*bootstrap_nodes.next();
-      ParsedURL u(b);
+      ParsedURL u(b,false,true,false);
       if(u.proto==0 && u.host)
 	 resolver=new Resolver(u.host,u.port,"6881");
       m=MOVED;
