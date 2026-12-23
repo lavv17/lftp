@@ -82,6 +82,7 @@ class Ftp : public NetAccess
       bool quit_sent;
       bool fixed_pasv;	  // had to fix PASV address.
       bool translation_activated;
+      xstring_c send_charset;	 // what commands are converted to, once it is
       bool proxy_is_http; // true when connection was established via http proxy.
       bool may_show_password;
       bool can_do_pasv;

@@ -1321,10 +1321,9 @@ int   Ftp::Do()
 	 Block(conn->aborted_data_sock,POLLIN);
    }
 
-   // Before connecting, and before any command of the operation is written. A
-   // login that would hold a line break is not begun at all.
+   // Before connecting. A login that would hold a line break is not begun at all.
    if(!Error() && !eof && mode!=CLOSED
-   && RefuseLineBreaks(state==INITIAL_STATE && LoginHasLineBreak(),true))
+   && RefuseLineBreaks(0,state==INITIAL_STATE && LoginHasLineBreak()))
       return MOVED;
 
    if(Error() || eof || mode==CLOSED)
@@ -1738,6 +1737,13 @@ int   Ftp::Do()
 	 set_real_cwd(home_auto);
 
       ExpandTildeInCWD();
+
+      // Checked again as the names are sent: the home directory, which the server
+      // says, is in them now (SendURI() also puts it in front of a URL path), and
+      // the charset can make a line break.
+      if(RefuseLineBreaks(conn->send_charset,
+	    file_url && HasLineBreak(home.path,conn->send_charset)))
+	 return MOVED;
 
       if(!CheckRetries())
 	 return MOVED;
@@ -2841,6 +2847,16 @@ void Ftp::SendArrayInfoRequests()
    {
       FileInfo *fi=(*fileset_for_info)[i];
       bool sent=false;
+      // A name that would end its command is left out: the others are asked
+      // about. These requests only read, and a CR that is part of a name is sent
+      // as such (CR NUL, RFC2640).
+      if(fi->need)
+      {
+	 const char *name=ExpandTildeStatic(fi->name);
+	 if(HasLineBreak(name,conn->send_charset,"\n")
+	 || (!strchr(name,'\r') && HasLineBreak(name,conn->send_charset)))
+	    fi->need=0;
+      }
       if((fi->need&fi->DATE) && conn->mdtm_supported && use_mdtm)
       {
 	 conn->SendCmd2("MDTM",ExpandTildeStatic(fi->name));
@@ -5210,6 +5226,7 @@ void Ftp::Connection::SetControlConnectionTranslation(const char *cs)
       control_recv=new IOBufferStacked(control_recv.borrow());
    }
    send_cmd_buffer.SetTranslation(cs,false);
+   send_charset.set(cs);
    control_recv->SetTranslation(cs,true);
    translation_activated=true;
 }

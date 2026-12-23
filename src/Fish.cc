@@ -80,8 +80,8 @@ int Fish::Do()
    if(Error())
       return m;
 
-   // before connecting, and before any command of the operation is written
-   if(mode!=CLOSED && !eof && RefuseLineBreaks())
+   // before connecting
+   if(mode!=CLOSED && !eof && RefuseLineBreaks(0))
       return MOVED;
 
    if(!hostname)
@@ -224,6 +224,10 @@ int Fish::Do()
       if(home.path==0 && !RespQueueIsEmpty())
 	 break;
       ExpandTildeInCWD();
+      // Checked again as the names are sent: the home directory, which the server
+      // says, is in them now, and the charset can make a line break.
+      if(RefuseLineBreaks(ResMgr::Query("fish:charset",hostname)))
+	 return MOVED;
       if(mode!=CHANGE_DIR && xstrcmp(cwd,real_cwd))
       {
 	 if(xstrcmp(path_queue.LastString(),cwd))
@@ -381,9 +385,13 @@ void Fish::Send(const char *format,...)
 
 void Fish::SendArrayInfoRequests()
 {
+   const char *charset=ResMgr::Query("fish:charset",hostname);
    for(int i=fileset_for_info->curr_index(); i<fileset_for_info->count(); i++)
    {
       FileInfo *fi=(*fileset_for_info)[i];
+      // a name that would end its command is left out: the others are asked about
+      if(fi->need && HasLineBreak(fi->name,charset))
+	 fi->need=0;
       if(fi->need)
       {
 	 const char *e=shell_encode(fi->name);

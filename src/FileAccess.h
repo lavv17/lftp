@@ -166,16 +166,19 @@ protected:
    int	last_priority;
 
    // FTP and FISH send one command per line: what holds a line break would be a
-   // command of its own, or would name another file.
-   static bool HasLineBreak(const char *s) { return s && s[strcspn(s,"\r\n")]; }
+   // command of its own, or would name another file. With `charset`, also what
+   // the conversion to it for sending makes a line break of. `breaks` are the
+   // bytes that count.
+   static bool HasLineBreak(const char *s,const char *charset=0,const char *breaks="\r\n");
    // The same for the path of a URL, where it can be percent encoded.
    static bool URLPathHasLineBreak(const char *u);
-   // For those protocols, before anything is sent. True, with the error set, when
-   // `bad_login` or when the open operation is on a name with a line break.
-   // `info_keeps_cr`: an information request only reads, and FTP can say that a
-   // CR is part of a name (RFC2640): such a name, as a listing gives it, is
-   // still asked about.
-   bool RefuseLineBreaks(bool bad_login=false,bool info_keeps_cr=false);
+   // For those protocols. True, with the error set, when `bad_other` or when the
+   // open operation is on a name with a line break, as it is sent in `charset`.
+   // Called before connecting, and again where the first command of the operation
+   // is about to be sent: in between, the home directory, which the server can
+   // say, takes the place of "~". The names of an information request are not
+   // looked at: the protocol leaves a bad one out and asks about the others.
+   bool RefuseLineBreaks(const char *charset,bool bad_other=false);
 
    bool Error() { return error_code!=OK; }
    void ClearError();
