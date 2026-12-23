@@ -213,6 +213,7 @@ FileSet::~FileSet()
 /* we don't copy the sort state--nothing needs it, and it'd
  * be a bit of a pain to implement. */
 FileSet::FileSet(FileSet const *set)
+   : sort_mode(BYNAME)
 {
    if(!set) {
       ind=0;
