@@ -1022,8 +1022,6 @@ const char *lftp_ssl_openssl::strerror()
 int lftp_ssl_openssl::verify_crl(X509_STORE_CTX *ctx)
 {
     X509_OBJECT *obj=0;
-    const X509_NAME *subject=0;
-    const X509_NAME *issuer=0;
     X509 *xs=0;
     X509_CRL *crl=0;
     X509_REVOKED *revoked=0;
@@ -1043,8 +1041,6 @@ int lftp_ssl_openssl::verify_crl(X509_STORE_CTX *ctx)
      * Determine certificate ingredients in advance
      */
     xs      = X509_STORE_CTX_get_current_cert(ctx);
-    subject = X509_get_subject_name(xs);
-    issuer  = X509_get_issuer_name(xs);
 
     /*
      * OpenSSL provides the general mechanism to deal with CRLs but does not
@@ -1084,7 +1080,8 @@ int lftp_ssl_openssl::verify_crl(X509_STORE_CTX *ctx)
     obj = X509_OBJECT_new();
     store_ctx = X509_STORE_CTX_new();
     X509_STORE_CTX_init(store_ctx, instance->crl_store, NULL, NULL);
-    rc = X509_STORE_CTX_get_by_subject(store_ctx, X509_LU_CRL, subject, obj);
+    rc = X509_STORE_CTX_get_by_subject(store_ctx, X509_LU_CRL,
+                                       X509_get_subject_name(xs), obj);
     X509_STORE_CTX_free(store_ctx); store_ctx=0;
     crl = X509_OBJECT_get0_X509_CRL(obj);
     if (rc > 0 && crl != NULL) {
@@ -1124,7 +1121,8 @@ int lftp_ssl_openssl::verify_crl(X509_STORE_CTX *ctx)
     obj = X509_OBJECT_new();
     store_ctx = X509_STORE_CTX_new();
     X509_STORE_CTX_init(store_ctx, instance->crl_store, NULL, NULL);
-    rc = X509_STORE_CTX_get_by_subject(store_ctx, X509_LU_CRL, issuer, obj);
+    rc = X509_STORE_CTX_get_by_subject(store_ctx, X509_LU_CRL,
+                                       X509_get_issuer_name(xs), obj);
     X509_STORE_CTX_free(store_ctx); store_ctx=0;
     crl = X509_OBJECT_get0_X509_CRL(obj);
     if (rc > 0 && crl != NULL) {
@@ -1137,7 +1135,7 @@ int lftp_ssl_openssl::verify_crl(X509_STORE_CTX *ctx)
 	    const ASN1_INTEGER *revoked_serial = X509_REVOKED_get0_serialNumber(revoked);
             if (ASN1_INTEGER_cmp(revoked_serial, X509_get_serialNumber(xs)) == 0) {
                 serial = ASN1_INTEGER_get(revoked_serial);
-                cp = X509_NAME_oneline(issuer, NULL, 0);
+                cp = X509_NAME_oneline(X509_get_issuer_name(xs), NULL, 0);
                 Log::global->Format(0,
 		    "Certificate with serial %ld (0x%lX) revoked per CRL from issuer %s\n",
                         serial, serial, cp ? cp : "(ERROR)");
