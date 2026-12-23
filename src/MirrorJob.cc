@@ -773,7 +773,7 @@ void MirrorJob::HandleChdir(FileAccessRef& session, int &redirections)
 	 if(!script_only)
 	 {
 	    ArgV *a=new ArgV("mkdir");
-	    a->Append(target_dir);
+	    a->Append(non_url_name(target_dir));
 	    mkdirJob *mkj=new mkdirJob(target_session->Clone(),a);
 	    a->CombineTo(mkj->cmdline);
 	    JobStarted(mkj);

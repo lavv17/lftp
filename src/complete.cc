@@ -605,6 +605,32 @@ int remote_completion=0;
 
 static bool force_remote=false;
 
+// Puts "./" before the matches which would be read as URLs. matches[0] is what
+// is inserted: the only match, or the common prefix of the others.
+static void mark_url_matches(char **matches)
+{
+   bool marked=false;
+   for(int i=1; matches[i]; i++)
+   {
+      const char *name=non_url_name(matches[i]);
+      if(name!=matches[i])
+      {
+	 xfree(matches[i]);
+	 matches[i]=xstrdup(name);
+	 marked=true;
+      }
+   }
+   const char *name=non_url_name(matches[0]);
+   // A prefix such as "bm:" is not a URL, but becomes one with the next letter.
+   if(name==matches[0] && marked && strchr(name,':'))
+      name=xstring::cat("./",name,NULL);
+   if(name!=matches[0])
+   {
+      xfree(matches[0]);
+      matches[0]=xstrdup(name);
+   }
+}
+
 /* Attempt to complete on the contents of TEXT.  START and END show the
    region of TEXT that contains the word to complete.  We can use the
    entire line in case we want to do some simple parsing.  Return the
@@ -845,21 +871,11 @@ static char **lftp_completion (const char *text,int start,int end)
    char **matches=lftp_rl_completion_matches(textq,generator);
 
    // A listed name such as "file:x" would be read as a URL on the command line,
-   // so it must be inserted as "./file:x", like a name starting with "~".
-   // For a URL which the user types, the matches are URLs and stay.
-   if(matches && rg && !url::path_index(textq))
-   {
-      for(int i=0; matches[i]; i++)
-      {
-	 const char *name=non_url_name(matches[i]);
-	 if(name!=matches[i])
-	 {
-	    char *marked=xstrdup(name);
-	    xfree(matches[i]);
-	    matches[i]=marked;
-	 }
-      }
-   }
+   // so it must be inserted as "./file:x", like a name starting with "~". This
+   // holds for local names too. For a URL which the user types, the matches
+   // are URLs and stay.
+   if(matches && generator==file_generator && !url::path_index(textq))
+      mark_url_matches(matches);
 
    if(rg)
       delete rg;

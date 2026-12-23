@@ -3508,7 +3508,8 @@ CMD(get1)
    bool auto_rename=false;
    if(dst==0 || dst[0]==0)
    {
-      dst=basename_ptr(src);
+      // "file:x" of "./file:x" must not become a URL.
+      dst=alloca_strdup(non_url_name(basename_ptr(src)));
       auto_rename=true;
    }
    else
