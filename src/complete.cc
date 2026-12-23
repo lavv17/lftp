@@ -813,7 +813,9 @@ static char **lftp_completion (const char *text,int start,int end)
 
 	    SMTask::Block();
 	 }
-	 glob_res=new FileSet(rg->GetResult());
+	 // plain names here, so that they have the common prefix which the user
+	 // expects. The matches are marked below.
+	 glob_res=new FileSet(rg->GetResult(false));
 	 glob_res->rewind();
       }
       rl_restore_prompt();
@@ -841,6 +843,23 @@ static char **lftp_completion (const char *text,int start,int end)
    len=strlen(textq);
 
    char **matches=lftp_rl_completion_matches(textq,generator);
+
+   // A listed name such as "file:x" would be read as a URL on the command line,
+   // so it must be inserted as "./file:x", like a name starting with "~".
+   // For a URL which the user types, the matches are URLs and stay.
+   if(matches && rg && !url::path_index(textq))
+   {
+      for(int i=0; matches[i]; i++)
+      {
+	 const char *name=non_url_name(matches[i]);
+	 if(name!=matches[i])
+	 {
+	    char *marked=xstrdup(name);
+	    xfree(matches[i]);
+	    matches[i]=marked;
+	 }
+      }
+   }
 
    if(rg)
       delete rg;

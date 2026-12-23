@@ -405,7 +405,8 @@ void  MirrorJob::HandleFile(FileInfo *file)
 	    c->RemoveTargetFirst();
 	 if(FlagSet(ASCII))
 	    c->Ascii();
-	 CopyJob *cp=(use_pget ? new pgetJob(c,file->name,pget_n) : new CopyJob(c,file->name,"mirror"));
+	 const char *copy_name=non_url_name(file->name);
+	 CopyJob *cp=(use_pget ? new pgetJob(c,copy_name,pget_n) : new CopyJob(c,copy_name,"mirror"));
 	 if(file->Has(file->DATE))
 	    cp->SetDate(file->date);
 	 if(file->Has(file->SIZE) && !FlagSet(IGNORE_SIZE))
@@ -1079,7 +1080,7 @@ int   MirrorJob::Do()
 	 if(!script_only)
 	 {
 	    ArgV *a=new ArgV("mkdir");
-	    a->Append(file->name);
+	    a->Append(non_url_name(file->name));
 	    mkdirJob *mkj=new mkdirJob(target_session->Clone(),a);
 	    a->CombineTo(mkj->cmdline);
 	    JobStarted(mkj);

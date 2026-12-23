@@ -78,7 +78,9 @@ public:
 
    GlobURL(const FileAccessRef& s,const char *p,type_select t=ALL);
    ~GlobURL();
-   FileSet *GetResult();
+   // A name found in a listing which would be read as a URL gets "./" in front,
+   // unless mark_url_names is false.
+   FileSet *GetResult(bool mark_url_names=true);
    bool Done()  { return glob->Done(); }
    bool Error() { return glob->Error(); }
    const char *ErrorText() { return glob->ErrorText(); }

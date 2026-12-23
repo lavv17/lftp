@@ -45,6 +45,10 @@ const char *dir_file(const char *dir,const char *file);
 // glues file to given url; returns pointer to static storage
 const char *url_file(const char *url,const char *file);
 
+// "./name" if the file name would be read as a URL ("file:x", "bm:x"), else
+// name itself. For names which come from a directory listing.
+const char *non_url_name(const char *name);
+
 const char *output_file_name(const char *src,const char *dst,bool dst_local,
 			     const char *dst_base,bool make_dirs);
 
