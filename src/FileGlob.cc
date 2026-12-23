@@ -56,7 +56,8 @@ Glob::Glob(FileAccess *s,const char *p)
       // no need to glob, just unquote
       char *u=alloca_strdup(pattern);
       UnquoteWildcards(u);
-      add(new FileInfo(u));
+      FileInfo info(u);
+      add(&info);
       done=true;
    }
 }
@@ -161,7 +162,8 @@ int NoGlob::Do()
       {
 	 char *p=alloca_strdup(pattern);
 	 UnquoteWildcards(p);
-	 add(new FileInfo(p));
+	 FileInfo info(p);
+	 add(&info);
       }
       done=true;
       return MOVED;
@@ -324,7 +326,8 @@ int GenericGlob::Do()
       // Cannot glob. Just unquote wildcards.
       char *p=alloca_strdup(pattern);
       UnquoteWildcards(p);
-      add(new FileInfo(p));
+      FileInfo info(p);
+      add(&info);
       done=true;
       return MOVED;
    }
