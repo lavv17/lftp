@@ -21,6 +21,7 @@
 #define FILEACCESS_H
 
 #include <sys/types.h>
+#include <string.h>
 #include <time.h>
 
 #include "SMTask.h"
@@ -163,6 +164,18 @@ protected:
 
    int	priority;   // higher priority can take over other session.
    int	last_priority;
+
+   // FTP and FISH send one command per line: what holds a line break would be a
+   // command of its own, or would name another file.
+   static bool HasLineBreak(const char *s) { return s && s[strcspn(s,"\r\n")]; }
+   // The same for the path of a URL, where it can be percent encoded.
+   static bool URLPathHasLineBreak(const char *u);
+   // For those protocols, before anything is sent. True, with the error set, when
+   // `bad_login` or when the open operation is on a name with a line break.
+   // `info_keeps_cr`: an information request only reads, and FTP can say that a
+   // CR is part of a name (RFC2640): such a name, as a listing gives it, is
+   // still asked about.
+   bool RefuseLineBreaks(bool bad_login=false,bool info_keeps_cr=false);
 
    bool Error() { return error_code!=OK; }
    void ClearError();

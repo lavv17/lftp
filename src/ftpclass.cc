@@ -1321,6 +1321,12 @@ int   Ftp::Do()
 	 Block(conn->aborted_data_sock,POLLIN);
    }
 
+   // Before connecting, and before any command of the operation is written. A
+   // login that would hold a line break is not begun at all.
+   if(!Error() && !eof && mode!=CLOSED
+   && RefuseLineBreaks(state==INITIAL_STATE && LoginHasLineBreak(),true))
+      return MOVED;
+
    if(Error() || eof || mode==CLOSED)
    {
       // inactive behavior
@@ -2098,7 +2104,9 @@ int   Ftp::Do()
 	    }
 	 }
 
-	 if(append_file)
+	 if(mode==QUOTE_CMD)
+	    conn->SendTyped(file_to_append);
+	 else if(append_file)
 	    conn->SendCmd2(command,file_to_append,url::path_ptr(file_url),home);
 	 else
 	    conn->SendCmd(command);
@@ -2783,6 +2791,15 @@ const char *Ftp::QueryStringWithUserAtHost(const char *var)
    if(!val || !val[0])
       return 0;
    return val;
+}
+// True when a login on this site would send a line break.
+bool Ftp::LoginHasLineBreak()
+{
+   return HasLineBreak(user?user.get():anon_user.get())
+      || HasLineBreak(pass?pass.get():anon_pass.get())
+      || HasLineBreak(hostname) || HasLineBreak(portname)
+      || HasLineBreak(QueryStringWithUserAtHost("acct"))
+      || (proxy && (HasLineBreak(proxy_user) || HasLineBreak(proxy_pass)));
 }
 void Ftp::SendAcct()
 {
@@ -3498,7 +3515,21 @@ void Ftp::Connection::SendCRNL()
    send_cmd_buffer.ResetTranslation();
 }
 
+// A command is one line. RefuseLineBreaks() keeps names and login data with a
+// line break away from here; should a LF still come, the server is given a
+// command that it does not know instead: the reply that is waited for arrives,
+// and says that nothing was done. (Send() and SendEncoded() write a CR as CR NUL,
+// which ends no line: RFC2640.)
+static const char refused_line[]="LINE-BREAK-REFUSED";
+static bool has_line_feed(const char *s) { return s && strchr(s,'\n'); }
+
 void Ftp::Connection::SendCmd(const char *cmd)
+{
+   SendTyped(has_line_feed(cmd)?refused_line:cmd);
+}
+
+// Sends `cmd` as it is: only for what the user typed after "quote" or "site".
+void Ftp::Connection::SendTyped(const char *cmd)
 {
    Send(cmd);
    SendCRNL();
@@ -3520,6 +3551,12 @@ void Ftp::Connection::SendURI(const char *u,const char *home)
 
 void Ftp::Connection::SendCmd2(const char *cmd,const char *f,const char *u,const char *home)
 {
+   if(has_line_feed(cmd)
+   || (u ? has_line_feed(url::decode(u)) || has_line_feed(home) : has_line_feed(f)))
+   {
+      SendCmd(refused_line);
+      return;
+   }
    if(cmd && cmd[0])
    {
       Send(cmd);

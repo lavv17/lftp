@@ -551,6 +551,45 @@ void FileAccess::Chmod(const char *file,int m)
    Open(file,CHANGE_MODE);
 }
 
+bool FileAccess::URLPathHasLineBreak(const char *u)
+{
+   if(!u)
+      return false;
+   for(u=url::path_ptr(u); *u; u++)
+   {
+      if(*u=='\r' || *u=='\n')
+	 return true;
+      if(u[0]=='%' && u[1]=='0' && u[2] && strchr("aAdD",u[2]))
+	 return true;
+   }
+   return false;
+}
+
+bool FileAccess::RefuseLineBreaks(bool bad_login,bool info_keeps_cr)
+{
+   bool bad=bad_login;
+   // what the user typed after "quote" or "site" is sent as typed
+   if(mode!=QUOTE_CMD)
+      bad=bad || HasLineBreak(file) || HasLineBreak(file1) || URLPathHasLineBreak(file_url);
+   // "cd" does not start from the working directory: it can leave a bad one
+   if(mode!=CHANGE_DIR && mode!=CONNECT_VERIFY)
+      bad=bad || HasLineBreak(cwd) || URLPathHasLineBreak(cwd.url);
+   if(mode==ARRAY_INFO)
+   {
+      for(int i=fileset_for_info->curr_index(); !bad && i<fileset_for_info->count(); i++)
+      {
+	 const FileInfo *fi=(*fileset_for_info)[i];
+	 bad=fi->need && HasLineBreak(fi->name)
+	    && !(info_keeps_cr && !strchr(fi->name,'\n'));
+      }
+   }
+   // The text must not hold the name, which can be a password here. FATAL: the
+   // operation is over, and SetError() appends nothing.
+   if(bad)
+      SetError(FATAL,_("name contains a line break"));
+   return bad;
+}
+
 void FileAccess::SetError(int ec,const char *e)
 {
    if(ec==SEE_ERRNO && !saved_errno)

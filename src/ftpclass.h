@@ -173,6 +173,7 @@ class Ftp : public NetAccess
       void SendCRNL();
       void SendEncoded(const char *url);
       void SendCmd(const char *cmd);
+      void SendTyped(const char *cmd);
       void SendCmd2(const char *cmd,const char *f,const char *u=0,const char *home=0);
       void SendCmd2(const char *cmd,int v);
       void SendCmdF(const char *fmt,...) PRINTF_LIKE(2,3);
@@ -339,6 +340,7 @@ private:
    int	FlushSendQueue(bool all=false);
    void	SendArrayInfoRequests();
    void	SendSiteIdle();
+   bool	LoginHasLineBreak();
    void	SendAcct();
    void	SendSiteGroup();
    void	SendSiteCommands();
