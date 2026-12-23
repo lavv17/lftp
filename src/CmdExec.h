@@ -95,7 +95,8 @@ private:
       const char  *short_desc;
       const char  *long_desc;
 
-      static int cmp(const CmdExec::cmd_rec *a,const CmdExec::cmd_rec *b);
+      // the type of a qsort comparison, which is how xarray calls it
+      static int cmp(const void *a,const void *b);
    };
    static const cmd_rec static_cmd_table[];
    static const int static_cmd_table_length;

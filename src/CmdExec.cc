@@ -1200,9 +1200,10 @@ void CmdExec::skip_cmd(int len)
       free_used_aliases();
 }
 
-int CmdExec::cmd_rec::cmp(const CmdExec::cmd_rec *a,const CmdExec::cmd_rec *b)
+int CmdExec::cmd_rec::cmp(const void *a,const void *b)
 {
-   return strcmp(a->name,b->name);
+   return strcmp(static_cast<const cmd_rec*>(a)->name,
+		 static_cast<const cmd_rec*>(b)->name);
 }
 
 xarray<CmdExec::cmd_rec> CmdExec::dyn_cmd_table;
@@ -1212,7 +1213,8 @@ void CmdExec::RegisterCommand(const char *name,cmd_creator_t creator,const char 
       dyn_cmd_table.nset(static_cmd_table,static_cmd_table_length);
    cmd_rec new_entry={name,creator,short_desc,long_desc};
    int i;
-   if(dyn_cmd_table.bsearch(new_entry,cmd_rec::cmp,&i))
+   if(dyn_cmd_table.bsearch(new_entry,
+	 reinterpret_cast<xarray<cmd_rec>::cmp_t>(cmd_rec::cmp),&i))
    {
       cmd_rec *const c=&dyn_cmd_table[i];
       c->creator=creator;
