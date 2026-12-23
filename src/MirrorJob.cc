@@ -80,13 +80,30 @@ void MirrorJob::ScriptLine(const char *line)
    fprintf(script,"%s\n",line);
 }
 
-// The script and the messages are one stream with --script=- and --log=-, and
-// with a file name which means standard output.
-bool MirrorJob::ScriptIsStdout() const
+// Messages of mirror may go to the script's stream: with --script=- and
+// --log=-, or a file name which means standard output or error. There every
+// message is a comment, so that no name in it runs a command.
+bool MirrorJob::ScriptIsOn(FILE *f) const
 {
    struct stat s,o;
-   return script && fstat(fileno(script),&s)==0 && fstat(fileno(stdout),&o)==0
+   return script && fstat(fileno(script),&s)==0 && fstat(fileno(f),&o)==0
       && s.st_dev==o.st_dev && s.st_ino==o.st_ino;
+}
+
+// Hides Job::eprintf, for the messages of mirror itself.
+void MirrorJob::eprintf(const char *fmt,...)
+{
+   va_list v;
+   va_start(v,fmt);
+   xstring& text=xstring::vformat(fmt,v);
+   va_end(v);
+   if(!ScriptIsOn(stderr))
+   {
+      fputs(text,stderr);
+      return;
+   }
+   text.chomp();
+   fprintf(stderr,"# %s\n",printable(text).get());
 }
 
 xstring& MirrorJob::FormatStatus(xstring& s,int v,const char *tab)
@@ -140,6 +157,8 @@ xstring& MirrorJob::FormatStatus(xstring& s,int v,const char *tab)
    return s;
 
 final:
+   if(ScriptIsOn(stdout))
+      tab="# ";
    if(stats.dirs>0)
       s.appendf(plural("%sTotal: %d director$y|ies$, %d file$|s$, %d symlink$|s$\n",
 		     stats.dirs,stats.tot_files,stats.tot_symlinks),
@@ -1466,6 +1485,8 @@ int   MirrorJob::Do()
       if(!parent_mirror && FlagSet(LOOP) && stats.HaveSomethingDone(flags) && !stats.error_count)
       {
 	 PrintStatus(0,"");
+	 if(ScriptIsOn(stdout))
+	    fputs("# ",stdout);
 	 printf(_("Retrying mirror...\n"));
 	 stats.Reset();
 	 source_set=0;
@@ -1592,7 +1613,9 @@ void MirrorJob::va_Report(const char *fmt,va_list v)
 
       xstring& line=xstring::vformat(fmt,v);
       // the names in it must not break a line of the terminal or the script
-      if(isatty(fileno(stdout)) || ScriptIsStdout())
+      if(ScriptIsOn(stdout))
+	 printf("# %s\n",printable(line).get());
+      else if(isatty(fileno(stdout)))
 	 printf("%s\n",printable(line).get());
       else
 	 printf("%s\n",line.get());

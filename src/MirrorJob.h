@@ -164,7 +164,8 @@ private:
    bool script_needs_closing;
    int script_error_count;	// lines left out; counted by the root mirror
    void ScriptLine(const char *line);
-   bool ScriptIsStdout() const;
+   bool ScriptIsOn(FILE *f) const;
+   void eprintf(const char *fmt,...) PRINTF_LIKE(2,3);
    bool use_cache;
    bool remove_source_files;
    bool remove_source_dirs;
