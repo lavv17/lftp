@@ -130,7 +130,9 @@ void Buffer::Prepend(const char *buf,int size)
    }
    if(buffer_ptr<size)
    {
-      Allocate(size-buffer_ptr);
+      // Allocate(size-buffer_ptr) could move the data to the beginning and set
+      // buffer_ptr to 0, and then the space would be too small. This cannot.
+      Allocate(size);
       memmove(buffer.get_non_const()+size,buffer+buffer_ptr,Size());
       SpaceAdd(size-buffer_ptr);
       buffer_ptr=size;
