@@ -25,6 +25,7 @@
 #include <fcntl.h>
 #include <unistd.h>
 #include <assert.h>
+#include <c-ctype.h>
 #include <mbswidth.h>
 #include "MirrorJob.h"
 #include "CmdExec.h"
@@ -44,6 +45,49 @@
    Log::global->Format(11,"mirror(%p) enters state %s\n", this, #s); } while(0)
 #define waiting_num waiting.count()
 #define transfer_count root_mirror->root_transfer_count
+
+// Control characters are those below 0x20 and 0x7f.
+static bool has_control_char(const char *s)
+{
+   while(*s)
+      if(c_iscntrl(*s++))
+	 return true;
+   return false;
+}
+// A name for progress and report messages: control characters show as `?'.
+static xstring& printable(const char *s)
+{
+   xstring& p=xstring::get_tmp(s);
+   char *c=p.get_non_const();
+   for(size_t i=0; i<p.length(); i++)
+      if(c_iscntrl(c[i]))
+	 c[i]='?';
+   return p;
+}
+
+// The only writer of the script. lftp syntax cannot quote a line break, so a
+// name with one would end the command and start another one. A line with any
+// control character is left out.
+void MirrorJob::ScriptLine(const char *line)
+{
+   if(has_control_char(line))
+   {
+      fputs("# mirror: a command is omitted here: a name holds a control character\n",script);
+      eprintf("mirror: %s\n",_("a name holds a control character, a command is omitted from the script"));
+      root_mirror->script_error_count++;
+      return;
+   }
+   fprintf(script,"%s\n",line);
+}
+
+// The script and the messages are one stream with --script=- and --log=-, and
+// with a file name which means standard output.
+bool MirrorJob::ScriptIsStdout() const
+{
+   struct stat s,o;
+   return script && fstat(fileno(script),&s)==0 && fstat(fileno(stdout),&o)==0
+      && s.st_dev==o.st_dev && s.st_ino==o.st_ino;
+}
 
 xstring& MirrorJob::FormatStatus(xstring& s,int v,const char *tab)
 {
@@ -116,9 +160,9 @@ final:
 	      :"%sTo be removed: %d director$y|ies$, %d file$|s$, %d symlink$|s$\n",
 	      stats.del_dirs,stats.del_files,stats.del_symlinks),
 	 tab,stats.del_dirs,stats.del_files,stats.del_symlinks);
-   if(stats.error_count)
-      s.appendf(plural("%s%d error$|s$ detected\n",stats.error_count),
-	       tab,stats.error_count);
+   if(stats.error_count+script_error_count)
+      s.appendf(plural("%s%d error$|s$ detected\n",stats.error_count+script_error_count),
+	       tab,stats.error_count+script_error_count);
    return s;
 }
 
@@ -144,15 +188,15 @@ void  MirrorJob::ShowRunStatus(const SMTaskRef<StatusLine>& s)
       break;
 
    case(MAKE_TARGET_DIR):
-      s->Show("mkdir `%s' [%s]",target_dir.get(),target_session->CurrentStatus());
+      s->Show("mkdir `%s' [%s]",printable(target_dir).get(),target_session->CurrentStatus());
       break;
 
    case(CHANGING_DIR_SOURCE):
    case(CHANGING_DIR_TARGET):
       if(target_session->IsOpen() && (!source_session->IsOpen() || now%4>=2))
-	 s->Show("cd `%s' [%s]",target_dir.get(),target_session->CurrentStatus());
+	 s->Show("cd `%s' [%s]",printable(target_dir).get(),target_session->CurrentStatus());
       else if(source_session->IsOpen())
-	 s->Show("cd `%s' [%s]",source_dir.get(),source_session->CurrentStatus());
+	 s->Show("cd `%s' [%s]",printable(source_dir).get(),source_session->CurrentStatus());
       break;
 
    case(GETTING_LIST_INFO):
@@ -164,7 +208,7 @@ void  MirrorJob::ShowRunStatus(const SMTaskRef<StatusLine>& s)
 	 if(dw<20)
 	    dw=20;
 	 if(target_relative_dir)
-	    s->Show("%s: %s",squeeze_file_name(target_relative_dir,dw),status);
+	    s->Show("%s: %s",squeeze_file_name(printable(target_relative_dir),dw),status);
 	 else
 	    s->Show("%s",status);
       }
@@ -176,7 +220,7 @@ void  MirrorJob::ShowRunStatus(const SMTaskRef<StatusLine>& s)
 	 if(dw<20)
 	    dw=20;
 	 if(source_relative_dir)
-	    s->Show("%s: %s",squeeze_file_name(source_relative_dir,dw),status);
+	    s->Show("%s: %s",squeeze_file_name(printable(source_relative_dir),dw),status);
 	 else
 	    s->Show("%s",status);
       }
@@ -381,7 +425,7 @@ void  MirrorJob::HandleFile(FileInfo *file)
 			:target_session->GetConnectURL().get());
 	    args.Append(source_session->GetFileURL(file->name));
 	    xstring_ca cmd(args.CombineQuoted());
-	    fprintf(script,"%s\n",cmd.get());
+	    ScriptLine(cmd);
 	    if(script_only)
 	       goto skip;
 	 }
@@ -508,7 +552,7 @@ void  MirrorJob::HandleFile(FileInfo *file)
 	       args.Append(file->symlink);
 	       args.Append(target_name);
 	       xstring_ca cmd(args.CombineQuoted());
-	       fprintf(script,"%s\n",cmd.get());
+	       ScriptLine(cmd);
 	       if(script_only)
 		  goto skip;
 	    }
@@ -539,7 +583,7 @@ void  MirrorJob::HandleFile(FileInfo *file)
 	    args.Append(shell_encode(file->symlink));
 	    args.Append(shell_encode(target_name));
 	    xstring_ca cmd(args.CombineQuoted());
-	    fprintf(script,"%s\n",cmd.get());
+	    ScriptLine(cmd);
 	    if(script_only)
 	       goto skip;
 	 }
@@ -768,7 +812,7 @@ void MirrorJob::HandleChdir(FileAccessRef& session, int &redirections)
       {
 	 // create target dir even if failed to cd to source dir.
 	 if(script)
-	    fprintf(script,"mkdir %s\n",target_session->GetFileURL(target_dir).get());
+	    ScriptLine(xstring::cat("mkdir ",target_session->GetFileURL(target_dir).get(),NULL));
 	 if(!script_only)
 	 {
 	    ArgV *a=new ArgV("mkdir");
@@ -905,7 +949,7 @@ int   MirrorJob::Do()
 		  ArgV args("rm");
 		  args.Append(target_session->GetFileURL(target_dir));
 		  xstring_ca cmd(args.CombineQuoted());
-		  fprintf(script,"%s\n",cmd.get());
+		  ScriptLine(cmd);
 	       }
 	       if(!script_only)
 	       {
@@ -929,7 +973,7 @@ int   MirrorJob::Do()
 	    args.Append("-p");
 	 args.Append(target_session->GetFileURL(target_dir));
 	 xstring_ca cmd(args.CombineQuoted());
-	 fprintf(script,"%s\n",cmd.get());
+	 ScriptLine(cmd);
 	 if(script_only)
 	    goto pre_CHANGING_DIR_TARGET;
       }
@@ -1075,7 +1119,7 @@ int   MirrorJob::Do()
 	 if(!file->TypeIs(file->DIRECTORY))
 	    continue;
 	 if(script)
-	    fprintf(script,"mkdir %s\n",target_session->GetFileURL(file->name).get());
+	    ScriptLine(xstring::cat("mkdir ",target_session->GetFileURL(file->name).get(),NULL));
 	 if(!script_only)
 	 {
 	    ArgV *a=new ArgV("mkdir");
@@ -1193,7 +1237,7 @@ int   MirrorJob::Do()
 	       args.Append("-r");
 	    args.Append(target_session->GetFileURL(file->name));
 	    xstring_ca cmd(args.CombineQuoted());
-	    fprintf(script,"%s\n",cmd.get());
+	    ScriptLine(cmd);
 	 }
 	 if(!script_only)
 	 {
@@ -1268,7 +1312,7 @@ int   MirrorJob::Do()
 	    args.Append(xstring::format("%03lo",(unsigned long)(file->mode&~mode_mask)));
 	    args.Append(target_session->GetFileURL(file->name));
 	    xstring_ca cmd(args.CombineQuoted());
-	    fprintf(script,"%s\n",cmd.get());
+	    ScriptLine(cmd);
 	 }
 	 if(!script_only)
 	 {
@@ -1323,7 +1367,7 @@ int   MirrorJob::Do()
 	    ArgV args("rmdir");
 	    args.Append(source_session->GetFileURL(source_dir));
 	    xstring_ca cmd(args.CombineQuoted());
-	    fprintf(script,"%s\n",cmd.get());
+	    ScriptLine(cmd);
 	 }
 	 if(!script_only)
 	 {
@@ -1390,7 +1434,7 @@ int   MirrorJob::Do()
 	    ArgV args("rm");
 	    args.Append(source_session->GetFileURL(file->name));
 	    xstring_ca cmd(args.CombineQuoted());
-	    fprintf(script,"%s\n",cmd.get());
+	    ScriptLine(cmd);
 	 }
 	 if(!script_only)
 	 {
@@ -1474,6 +1518,7 @@ MirrorJob::MirrorJob(MirrorJob *parent,
    script=0;
    script_only=false;
    script_needs_closing=false;
+   script_error_count=0;
 
    use_cache=false;
    remove_source_files=false;
@@ -1545,8 +1590,12 @@ void MirrorJob::va_Report(const char *fmt,va_list v)
       if(p>0 && p!=getpgrp())
 	 return;
 
-      vfprintf(stdout,fmt,v);
-      printf("\n");
+      xstring& line=xstring::vformat(fmt,v);
+      // the names in it must not break a line of the terminal or the script
+      if(isatty(fileno(stdout)) || ScriptIsStdout())
+	 printf("%s\n",printable(line).get());
+      else
+	 printf("%s\n",line.get());
       fflush(stdout);
    }
 }
