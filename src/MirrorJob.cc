@@ -1423,6 +1423,8 @@ int   MirrorJob::Do()
       {
 	 PrintStatus(0,"");
 	 printf(_("Retrying mirror...\n"));
+	 // it was incremented above for a parent mirror, but there is none
+	 transfer_count--;
 	 stats.Reset();
 	 source_set=0;
 	 target_set=0;
