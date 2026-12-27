@@ -1018,9 +1018,17 @@ void Http::HandleHeaderLine(const char *name,const char *value)
 	    *opt_size=fsize;
 	 return;
       }
-      if(sscanf(value,"%*s %lld-%lld/%lld",&first,&last,&fsize)!=3)
+      // the total size can be unknown: "bytes 0-99/*"
+      int n=sscanf(value,"%*s %lld-%lld/%lld",&first,&last,&fsize);
+      if(n<2)
 	 return;
       real_pos=first;
+      if(n<3)
+      {
+	 if(body_size<0 && last>=first)
+	    body_size=last-first+1;
+	 return;
+      }
       if(last==-1)
 	 last=fsize-first-1;
       if(body_size<0)
