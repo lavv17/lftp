@@ -426,7 +426,7 @@ int parse_month(const char *m)
 
 int parse_year_or_time(const char *year_or_time,int *year,int *hour,int *minute)
 {
-   if(year_or_time[2]==':')
+   if(year_or_time[0] && year_or_time[1] && year_or_time[2]==':')
    {
       if(2!=sscanf(year_or_time,"%2d:%2d",hour,minute))
 	 return -1;
