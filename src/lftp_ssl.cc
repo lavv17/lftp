@@ -861,18 +861,19 @@ void lftp_ssl_openssl::load_keys()
    {
       if(!key_file)
 	 key_file=cert_file;
-      if(SSL_use_certificate_file(ssl,cert_file,SSL_FILETYPE_PEM)<=0)
-      {
-	 // FIXME
-      }
-      if(SSL_use_PrivateKey_file(ssl,key_file,SSL_FILETYPE_PEM)<=0)
-      {
-	 // FIXME
-      }
-      if(!SSL_check_private_key(ssl))
-      {
-	 // FIXME
-      }
+      ERR_clear_error();
+      // the file can also have intermediate certificates
+#if OPENSSL_VERSION_NUMBER >= 0x10100000L
+      int res=SSL_use_certificate_chain_file(ssl,cert_file);
+#else
+      int res=SSL_use_certificate_file(ssl,cert_file,SSL_FILETYPE_PEM);
+#endif
+      if(res<=0)
+	 Log::global->Format(0,"ssl: cannot load certificate from `%s': %s\n",cert_file,strerror());
+      else if(SSL_use_PrivateKey_file(ssl,key_file,SSL_FILETYPE_PEM)<=0)
+	 Log::global->Format(0,"ssl: cannot load private key from `%s': %s\n",key_file,strerror());
+      else if(!SSL_check_private_key(ssl))
+	 Log::global->Format(0,"ssl: private key `%s' does not match certificate `%s'\n",key_file,cert_file);
    }
 }
 int lftp_ssl_openssl::shutdown()
