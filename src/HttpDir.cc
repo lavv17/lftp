@@ -809,7 +809,7 @@ static int parse_html(const char *buf,int buf_len,bool eof,const Ref<Buffer>& li
 	 return tag_len;
       scan+=4;
       int len=link_target.length()-(scan-link_target);
-      if(link_target[0]=='\'')
+      if(*scan=='\'')
       {
 	 // FIXME: maybe a more complex value parser is required.
 	 scan++;
