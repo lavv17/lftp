@@ -38,6 +38,8 @@ HttpAuth::Challenge::Challenge(const char *p_chal)
    const char *auth_param=space+1;
    while(auth_param<end) {
       const char *eq=strchr(auth_param,'=');
+      if(!eq)
+	 break;	// not a parameter, e.g. "Negotiate <token>"
       xstring& key=xstring::get_tmp(auth_param,eq-auth_param).c_lc();
       SetParam(key,HttpHeader::extract_quoted_value(eq+1,&space));
       while(space<end && (*space==' ' || *space==','))
