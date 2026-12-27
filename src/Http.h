@@ -155,7 +155,7 @@ class Http : public NetAccess
 
    bool chunked;
    bool chunked_trailer;
-   long chunk_size;
+   long long chunk_size;
    off_t chunk_pos;
 
    off_t request_pos;
