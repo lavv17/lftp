@@ -19,6 +19,7 @@
 
 #include <config.h>
 #include <stdio.h>
+#include <limits.h>
 #include "Bencode.h"
 #include "c-ctype.h"
 
@@ -89,6 +90,10 @@ static BeNode *ParseBencode(const char *s,int s_len,int *rest,unsigned depth)
 	 long long n=*s++-'0';
 	 s_len--;
 	 while(s_len>1 && c_isdigit(*s)) {
+	    if(n>(LLONG_MAX-9)/10) {
+	       *rest=s_len;   // the number does not fit
+	       return 0;
+	    }
 	    n=n*10+*s++-'0';
 	    s_len--;
 	 }
