@@ -490,6 +490,13 @@ static inline T replace_value(T &var,T new_value)
 # define CDECL_END
 #endif
 
+/* gnulib can define macros like strtoull=rpl_strtoull in its stdlib.h, and then
+   C++ headers included later fail to find std::rpl_strtoull. So include them
+   first (glibc before 2.38 needs the replacement). */
+#ifdef __cplusplus
+# include <string>
+#endif
+
 /* should be included before any real code. */
 #include <alloca.h>
 
