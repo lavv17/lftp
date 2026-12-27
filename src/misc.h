@@ -72,6 +72,9 @@ static inline void xgetcwd_to(xstring_c& s) { s.set_allocated(xgetcwd()); }
 
 int percent(off_t offset,off_t size);
 
+// true if the user does not want color by default, see https://no-color.org
+bool no_color_env();
+
 #define find_char(buf,len,ch) ((const char *)memchr(buf,ch,len))
 
 extern const char month_names[][4];

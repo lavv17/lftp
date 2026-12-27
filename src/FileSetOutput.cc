@@ -206,7 +206,7 @@ void FileSetOutput::config(const OutputJob *o)
    width = o->GetWidth();
    if(width == -1)
       width = 80;
-   color = ResMgr::QueryTriBool("color:use-color", 0, o->IsTTY());
+   color = ResMgr::QueryTriBool("color:use-color", 0, o->IsTTY() && !no_color_env());
 }
 
 void FileSetOutput::long_list()
