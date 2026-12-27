@@ -392,8 +392,8 @@ SFtp::unpack_status_t SFtp::Packet::UnpackString(const Buffer *b,int *offset,int
       return UNPACK_WRONG_FORMAT;
    }
 
-   int len=b->UnpackUINT32BE(*offset);
-   if(len>limit-*offset-4)
+   unsigned len=b->UnpackUINT32BE(*offset);
+   if(len>unsigned(limit-*offset-4))
    {
       LogError(2,"bad string in reply (invalid length field)");
       return UNPACK_WRONG_FORMAT;
@@ -418,7 +418,9 @@ SFtp::unpack_status_t SFtp::Packet::Unpack(const Buffer *b)
       return b->Eof()?UNPACK_PREMATURE_EOF:UNPACK_NO_DATA_YET;
    length=b->UnpackUINT32BE(0);
    unpacked+=4;
-   if(length<1)
+   // no sane server sends such long packets (OpenSSH limit is 256K)
+   const int max_length=0x4000000;
+   if(length<1 || length>max_length)
       return UNPACK_WRONG_FORMAT;
    if(b->Size()<length+4)
       return b->Eof()?UNPACK_PREMATURE_EOF:UNPACK_NO_DATA_YET;
@@ -1698,6 +1700,12 @@ SFtp::unpack_status_t SFtp::FileAttrs::Unpack(const Buffer *b,int *offset,int li
    if(protocol_version>=4 && (flags & SSH_FILEXFER_ATTR_ACL))
    {
       UNPACK32(ace_count);
+      // each ACE has three 32-bit fields and a string (4 bytes at least)
+      if(ace_count>unsigned(limit-*offset)/16)
+      {
+	 ace_count=0;
+	 return UNPACK_WRONG_FORMAT;
+      }
       ace=new FileACE[ace_count];
       for(unsigned i=0; i<ace_count; i++)
       {
@@ -1731,6 +1739,12 @@ SFtp::unpack_status_t SFtp::FileAttrs::Unpack(const Buffer *b,int *offset,int li
    if(flags & SSH_FILEXFER_ATTR_EXTENDED)
    {
       UNPACK32(extended_count);
+      // each extended attribute is a pair of strings (8 bytes at least)
+      if(extended_count>unsigned(limit-*offset)/8)
+      {
+	 extended_count=0;
+	 return UNPACK_WRONG_FORMAT;
+      }
       extended_attrs=new ExtFileAttr[extended_count];
       for(unsigned i=0; i<extended_count; i++)
       {
