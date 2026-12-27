@@ -887,6 +887,7 @@ lftp_ssl_openssl::lftp_ssl_openssl(int fd1,handshake_mode_t m,const char *h)
 
    ssl=SSL_new(instance->ssl_ctx);
    SSL_set_fd(ssl,fd);
+   SSL_set_app_data(ssl,this);	// for verify_callback
    SSL_ctrl(ssl,SSL_CTRL_MODE,SSL_MODE_ACCEPT_MOVING_WRITE_BUFFER,0);
 
    if(h && ResMgr::QueryBool("ssl:use-sni",h)) {
@@ -965,8 +966,6 @@ lftp_ssl_openssl::~lftp_ssl_openssl()
    ssl=0;
 }
 
-static lftp_ssl_openssl *verify_callback_ssl;
-
 bool lftp_ssl_openssl::check_fatal(int res)
 {
    // peek at the error, as strerror() will need it
@@ -1001,9 +1000,7 @@ int lftp_ssl_openssl::do_handshake()
    }
    ERR_clear_error();
    errno=0;
-   verify_callback_ssl=this;
    int res=SSL_connect(ssl);
-   verify_callback_ssl=0;
    if(res<=0)
    {
       if(should_retry(res))
@@ -1604,6 +1601,17 @@ int lftp_ssl_openssl::verify_callback(int ok,X509_STORE_CTX *ctx)
 {
    static X509 *prev_cert=0;
    X509 *cert=X509_STORE_CTX_get_current_cert(ctx);
+   SSL *ssl=(SSL*)X509_STORE_CTX_get_ex_data(ctx,SSL_get_ex_data_X509_STORE_CTX_idx());
+   lftp_ssl_openssl *self=(ssl?(lftp_ssl_openssl*)SSL_get_app_data(ssl):0);
+   if(!self)
+      return 0;
+   if(!cert)
+   {
+      // the error is not about a certificate
+      if(!ok)
+	 self->set_cert_error(X509_verify_cert_error_string(X509_STORE_CTX_get_error(ctx)),xstring::null);
+      return 1;
+   }
 
    if(cert!=prev_cert)
    {
@@ -1623,7 +1631,7 @@ int lftp_ssl_openssl::verify_callback(int ok,X509_STORE_CTX *ctx)
 
    int error=X509_STORE_CTX_get_error(ctx);
    if(!ok)
-      verify_callback_ssl->set_cert_error(X509_verify_cert_error_string(error),get_fp(cert));
+      self->set_cert_error(X509_verify_cert_error_string(error),get_fp(cert));
 
    prev_cert=cert;
    return 1;
