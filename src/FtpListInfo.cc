@@ -238,6 +238,19 @@ FileInfo *ParseFtpLongList_UNIX(char *line,int *err,const char *tz)
 #define NEXT_TOKEN  strtok(NULL," \t")
 #define ERR do{(*err)++;delete fi;return(0);}while(0)
 
+/* parse a date in MM-DD-YY or MM-DD-YYYY format */
+static bool parse_mdy(const char *t,char sep,int *month,int *day,int *year)
+{
+   char sep1,sep2;
+   int year_begin=0,year_end=0;
+   if(sscanf(t,"%2d%c%2d%c%n%4d%n",month,&sep1,day,&sep2,&year_begin,year,&year_end)!=5
+   || sep1!=sep || sep2!=sep)
+      return false;
+   if(year_end-year_begin<=2)
+      *year+=(*year>=70?1900:2000);
+   return true;
+}
+
 /*
 07-13-98  09:06PM       <DIR>          aix
 07-13-98  09:06PM       <DIR>          hpux
@@ -255,30 +268,27 @@ FileInfo *ParseFtpLongList_NT(char *line,int *err,const char *tz)
    if(t==0)
       ERR;
    int month,day,year;
-   if(sscanf(t,"%2d-%2d-%2d",&month,&day,&year)!=3)
+   if(!parse_mdy(t,'-',&month,&day,&year))
       ERR;
-   if(year>=70)
-      year+=1900;
-   else
-      year+=2000;
 
    t = NEXT_TOKEN;
    if(t==0)
       ERR;
    int hour,minute;
    char am='A'; // AM/PM is optional
-   if(sscanf(t,"%2d:%2d%c",&hour,&minute,&am)<2)
+   int n=sscanf(t,"%2d:%2d%c",&hour,&minute,&am);
+   if(n<2)
       ERR;
+   bool have_am=(n==3 && (am=='A' || am=='P'));
    t = NEXT_TOKEN;
    if(t==0)
       ERR;
 
-   if(am=='P') // PM - after noon
-   {
+   // 12-hour clock: 12AM is midnight and 12PM is noon.
+   if(have_am && hour==12)
+      hour=0;
+   if(have_am && am=='P')
       hour+=12;
-      if(hour==24)
-	 hour=0;
-   }
    struct tm tms;
    tms.tm_sec=30;	   /* seconds after the minute [0, 61]  */
    tms.tm_min=minute;      /* minutes after the hour [0, 59] */
@@ -341,12 +351,8 @@ FileInfo *ParseFtpLongList_AS400(char *line,int *err,const char *tz)
    if(t==0)
       ERR;
    int month,day,year;
-   if(sscanf(t,"%2d/%2d/%2d",&month,&day,&year)!=3)
+   if(!parse_mdy(t,'/',&month,&day,&year))
       ERR;
-   if(year>=70)
-      year+=1900;
-   else
-      year+=2000;
 
    t = NEXT_TOKEN;
    if(t==0)
@@ -544,12 +550,8 @@ FileInfo *ParseFtpLongList_OS2(char *line,int *err,const char *tz)
 	 ERR;
    }
    int month,day,year;
-   if(sscanf(t,"%2d-%2d-%2d",&month,&day,&year)!=3)
+   if(!parse_mdy(t,'-',&month,&day,&year))
       ERR;
-   if(year>=70)
-      year+=1900;
-   else
-      year+=2000;
 
    t = NEXT_TOKEN;
    if(t==0)
