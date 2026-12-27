@@ -1075,8 +1075,18 @@ void Http::HandleHeaderLine(const char *name,const char *value)
       return;
 
    case_hh("Retry-After",'R')
+      // it is either a number of seconds or a date
       retry_after=0;
-      sscanf(value,"%ld",&retry_after);
+      if(sscanf(value,"%ld",&retry_after)!=1)
+      {
+	 time_t t=Http::atotm(value);
+	 if(t!=ATOTM_ERROR && t>now.UnixTime())
+	    retry_after=t-now.UnixTime();
+      }
+      if(retry_after<0)
+	 retry_after=0;
+      if(retry_after>24*60*60)
+	 retry_after=24*60*60;
       return;
 
    case_hh("Keep-Alive",'K') {
@@ -1604,6 +1614,15 @@ int Http::Do()
 		     return MOVED;
 		  }
 	       }
+	       if(status_code==H_Too_Many_Requests)
+	       {
+		  // now all headers are received, including Retry-After.
+		  long delay=retry_after;
+		  Disconnect();
+		  if(delay>0)
+		     reconnect_timer.StopDelayed(delay);
+		  return MOVED;
+	       }
 	       if(chunked_trailer)
 	       {
 		  chunked_trailer=false;
@@ -1735,14 +1754,6 @@ int Http::Do()
 		     Disconnect();
 		     return MOVED;
 		  }
-		  if(status_code==H_Too_Many_Requests)
-		  {
-		     Disconnect();
-		     if(retry_after)
-			reconnect_timer.StopDelayed(retry_after);
-		     return MOVED;
-		  }
-
 		  if(mode==ARRAY_INFO)
 		     TrySuccess();
 
