@@ -1430,13 +1430,22 @@ FileSet *Http::ParseLongList(const char *b,int len,int *err) const
 
    ParsedURL prefix(GetConnectURL());
    xstring_c base_href;
-   for(;;)
+   // Parse a small window at a time, as scanning to the end of a large index
+   // for every tag is slow. Extend the window when a tag does not fit.
+   const int min_window=1000;
+   int window=min_window;
+   while(len>0)
    {
-       int clen = len;
-       if(clen > 1000)clen = 1000;
-      int n=parse_html(b,clen,true,Ref<Buffer>::null,set,0,&prefix,&base_href);
+      bool all=(window>=len);
+      int n=parse_html(b,all?len:window,all,Ref<Buffer>::null,set,0,&prefix,&base_href);
       if(n==0)
-	 break;
+      {
+	 if(all)
+	    break;
+	 window*=2;
+	 continue;
+      }
+      window=min_window;
       b+=n;
       len-=n;
    }
