@@ -121,7 +121,7 @@ public:
    bool want_in();
    bool want_out();
    void copy_sid(const lftp_ssl_gnutls *);
-   void load_keys();
+   void load_keys(bool own_key=true); // own_key - load ssl:key-file and ssl:cert-file
    int shutdown();
 };
 typedef lftp_ssl_gnutls lftp_ssl;
@@ -158,7 +158,7 @@ public:
    bool want_in();
    bool want_out();
    void copy_sid(const lftp_ssl_openssl *);
-   void load_keys();
+   void load_keys(bool own_key=true); // own_key - load ssl:key-file and ssl:cert-file
    int shutdown();
 };
 typedef lftp_ssl_openssl lftp_ssl;

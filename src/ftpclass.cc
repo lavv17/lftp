@@ -2403,8 +2403,7 @@ int   Ftp::Do()
       {
 	 Ref<lftp_ssl> ssl(new lftp_ssl(conn->data_sock,lftp_ssl::CLIENT,hostname));
 	 ssl->set_half_close();
-	 if(QueryBool("ssl-data-use-keys",hostname) || !conn->control_ssl)
-	    ssl->load_keys();
+	 ssl->load_keys(QueryBool("ssl-data-use-keys",hostname) || !conn->control_ssl);
 	 // share session id between control and data connections.
 	 if(conn->control_ssl && QueryBool("ssl-copy-sid",hostname))
 	    ssl->copy_sid(conn->control_ssl);
