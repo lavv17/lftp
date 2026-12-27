@@ -447,6 +447,9 @@ int guess_year(int month,int day,int hour,int minute)
    if(month     *32+        day
     > now.tm_mon*32+now.tm_mday+6)
       year--;
+   // It can be January 1st already where the server is.
+   else if(month==0 && day==1 && now.tm_mon==11 && now.tm_mday==31)
+      year++;
    return year;
 }
 int percent(off_t offset,off_t size)
