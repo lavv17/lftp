@@ -124,6 +124,11 @@ void HttpAuthDigest::MakeHA1()
    const xstring& nonce=chal->GetParam("nonce");
    if(!realm || !nonce)
       return; // required
+   // Leave HA1 empty (i.e. invalid) for unknown algorithms, so that another
+   // challenge can be used. RFC7616 servers offer SHA-256 first, then MD5.
+   const xstring& algorithm=chal->GetParam("algorithm");
+   if(algorithm && !algorithm.eq_nc("MD5") && !algorithm.eq_nc("MD5-sess"))
+      return;
 
    // generate random client nonce
    cnonce.truncate();
@@ -143,7 +148,7 @@ void HttpAuthDigest::MakeHA1()
    md5_finish_ctx (&ctx, buf.get_non_const());
    buf.set_length(MD5_DIGEST_SIZE);
 
-   if(chal->GetParam("algorithm").eq("MD5-sess")) {
+   if(algorithm.eq_nc("MD5-sess")) {
       md5_init_ctx (&ctx);
       md5_process_bytes (buf, buf.length(), &ctx);
       md5_process_bytes (":", 1, &ctx);
