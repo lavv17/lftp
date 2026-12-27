@@ -3426,6 +3426,8 @@ int  Ftp::FlushSendQueue(bool all)
 	 && !conn->control_ssl->cert_error)
 	 {
 	    // retry without ssl
+	    fprintf(stderr,_("WARNING: TLS connection to %s has failed, continuing WITHOUT ENCRYPTION.\n"
+	       "Use `set ftp:ssl-force yes' to prevent that.\n"),hostname.get());
 	    ResMgr::Set("ftp:ssl-allow",hostname,"no");
 	    DontSleep();
 	 }
