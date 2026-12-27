@@ -704,6 +704,8 @@ public:
       int length;
       int unpacked;
       packet_type type;
+      // check that the packet has at least n bytes not unpacked yet
+      bool HasBytes(int n) const { return length+4-unpacked>=n; }
    public:
       Packet(packet_type t);
       Packet() { length=0; }
@@ -729,6 +731,8 @@ public:
 	    res=Packet::Unpack(b);
 	    if(res!=UNPACK_SUCCESS)
 	       return res;
+	    if(!HasBytes(4))
+	       return UNPACK_WRONG_FORMAT;
 	    piece=b->UnpackUINT32BE(unpacked);
 	    unpacked+=4;
 	    return UNPACK_SUCCESS;
@@ -785,6 +789,8 @@ public:
 	    res=Packet::Unpack(b);
 	    if(res!=UNPACK_SUCCESS)
 	       return res;
+	    if(!HasBytes(8))
+	       return UNPACK_WRONG_FORMAT;
 	    index=b->UnpackUINT32BE(unpacked);unpacked+=4;
 	    begin=b->UnpackUINT32BE(unpacked);unpacked+=4;
 	    unsigned bytes=length+4-unpacked;
@@ -811,6 +817,8 @@ public:
 	    res=Packet::Unpack(b);
 	    if(res!=UNPACK_SUCCESS)
 	       return res;
+	    if(!HasBytes(2))
+	       return UNPACK_WRONG_FORMAT;
 	    port=b->UnpackUINT16BE(unpacked);
 	    unpacked+=2;
 	    return UNPACK_SUCCESS;
@@ -845,6 +853,8 @@ public:
 	    res=Packet::Unpack(b);
 	    if(res!=UNPACK_SUCCESS)
 	       return res;
+	    if(!HasBytes(1))
+	       return UNPACK_WRONG_FORMAT;
 	    code=b->UnpackUINT8(unpacked); unpacked++;
 	    res=UnpackBencoded(b,&unpacked,length+4,&data);
 	    if(unpacked<length+4) {
