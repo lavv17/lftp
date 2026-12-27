@@ -832,7 +832,7 @@ Ftp::pasv_state_t Ftp::Handle_EPSV_CEPR()
    char pasv_addr[40];
 
    const char *c_start=strchr(line,'(');
-   if(sscanf(c_start, "(|%u|%39[^'|']|%u|)", &proto, pasv_addr, &port)!=3)
+   if(!c_start || sscanf(c_start, "(|%u|%39[^'|']|%u|)", &proto, pasv_addr, &port)!=3)
    {
       LogError(0,_("cannot parse custom EPSV response"));
       Disconnect(_("cannot parse custom EPSV response"));
