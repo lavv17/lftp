@@ -2129,15 +2129,19 @@ get_again:
 	       Disconnect();	 // connection closed too early
 	    return DO_AGAIN;
 	 }
+	 unsigned long long new_chunk_size=0;
+	 // up to 15 hex digits always fit in signed 64-bit integer
 	 if(!is_ascii_xdigit(*buf1)
-	 || sscanf(buf1,"%lx",&chunk_size)!=1)
+	 || strspn(buf1,"0123456789abcdefABCDEF")>15
+	 || sscanf(buf1,"%llx",&new_chunk_size)!=1)
 	 {
 	    Fatal(_("chunked format violated"));
 	    return FATAL;
 	 }
+	 chunk_size=new_chunk_size;
 	 conn->recv_buf->Skip(nl-buf1+1);
 	 chunk_pos=0;
-	 LogNote(9,"next chunk size: %ld",chunk_size);
+	 LogNote(9,"next chunk size: %lld",chunk_size);
 	 goto get_again;
       }
       if(chunk_size==0) // eof
