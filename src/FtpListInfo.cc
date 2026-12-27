@@ -555,7 +555,7 @@ FileInfo *ParseFtpLongList_OS2(char *line,int *err,const char *tz)
    if(t==0)
       ERR;
    int hour,minute;
-   if(sscanf(t,"%2d:%2d",&hour,&minute)!=3)
+   if(sscanf(t,"%2d:%2d",&hour,&minute)!=2)
       ERR;
 
    struct tm tms;
