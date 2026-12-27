@@ -1044,11 +1044,20 @@ const char *xhuman(long long n)
    return human_readable(n, buf, human_autoscale|human_SI, 1, 1);
 }
 
+bool is_ascii_string(const char *s)
+{
+   while(*s)
+      if(*s++&0x80)
+	 return false;
+   return true;
+}
 const char *xidna_to_ascii(const char *name)
 {
 #if LIBIDN2
    if(!name)
       return 0;
+   if(is_ascii_string(name))
+      return name;
    static xstring_c name_ace_tmp;
    name_ace_tmp.unset();
    if(idn2_to_ascii_lz(name,name_ace_tmp.buf_ptr(),0)==IDN2_OK) {

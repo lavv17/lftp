@@ -54,6 +54,7 @@
 #include "ResMgr.h"
 #include "log.h"
 #include "plural.h"
+#include "misc.h"
 
 #ifndef C_IN
 # define C_IN 1
@@ -705,12 +706,16 @@ void Resolver::LookupOne(const char *name)
 
 #if LIBIDN2
    xstring_c ascii_name;
-   int rc=idn2_lookup_ul(name,ascii_name.buf_ptr(),0);
-   if(rc!=IDN2_OK) {
-      error=idn2_strerror(rc);
-      return;
+   // Plain ASCII names need no conversion. It can fail if the locale charset is
+   // not known to iconv, e.g. in C locale on macOS or when started by cron.
+   if(!is_ascii_string(name)) {
+      int rc=idn2_lookup_ul(name,ascii_name.buf_ptr(),0);
+      if(rc!=IDN2_OK) {
+	 error=idn2_strerror(rc);
+	 return;
+      }
+      name=ascii_name;
    }
-   name=ascii_name;
 #endif//LIBIDN2
 
    ParseOrder(order,af_order);
