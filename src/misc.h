@@ -138,6 +138,7 @@ double random01();
 
 const char *get_nodename();
 
+bool is_ascii_string(const char *s);
 const char *xidna_to_ascii(const char *name);
 bool xtld_name_ok(const char *name);
 
