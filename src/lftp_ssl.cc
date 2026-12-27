@@ -398,7 +398,7 @@ void lftp_ssl_gnutls::verify_certificate_chain(const gnutls_datum_t *cert_chain,
      set_cert_error(xstring::format("GnuTLS Error: %s", gnutls_strerror(err)), NULL);
      goto err_out;
    }
-   gnutls_x509_crt_import(leaf_cert, &cert_chain[0], GNUTLS_X509_FMT_DER);
+   err = gnutls_x509_crt_import(leaf_cert, &cert_chain[0], GNUTLS_X509_FMT_DER);
    if(err < 0){
      set_cert_error(xstring::format("GnuTLS Error: %s", gnutls_strerror(err)), NULL);
      goto deinit_cert;
