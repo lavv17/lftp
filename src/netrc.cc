@@ -22,9 +22,33 @@
 #include "trio.h"
 #include <stdlib.h>
 #include <errno.h>
+#include <ctype.h>
 #include "xstring.h"
 #include "netrc.h"
 #include "log.h"
+
+// read a word of any length, skip leading white space
+static bool read_token(FILE *f,xstring& s)
+{
+   s.set("");
+   int ch;
+   do
+      ch=getc(f);
+   while(ch!=EOF && isspace(ch));
+   for( ; ch!=EOF && !isspace(ch); ch=getc(f))
+      s.append(char(ch));
+   if(ch!=EOF)
+      ungetc(ch,f);  // the caller may want to see the end of line
+   return s.length()>0;
+}
+static bool read_line(FILE *f,xstring& s)
+{
+   s.set("");
+   int ch;
+   while((ch=getc(f))!=EOF && ch!='\n')
+      s.append(char(ch));
+   return ch!=EOF || s.length()>0;
+}
 
 static bool comment(const char *s, FILE *f)
 {
@@ -42,11 +66,11 @@ static bool comment(const char *s, FILE *f)
 
 NetRC::Entry *NetRC::LookupHost(const char *h,const char *u)
 {
-   char str[256];
-   char chost[256]="";
-   char cuser[256]="";
-   char cpass[256]="";
-   char cacct[256]="";
+   xstring str;
+   xstring chost("");
+   xstring cuser("");
+   xstring cpass("");
+   xstring cacct("");
 
    const char *const home=getenv("HOME");
    if(!home)
@@ -62,64 +86,60 @@ NetRC::Entry *NetRC::LookupHost(const char *h,const char *u)
 
    bool host_found=false;
    bool user_found=false;
-   while(fscanf(f,"%255s",str)==1)
+   while(read_token(f,str))
    {
       if(comment(str,f))
 	 continue;
       if(!strcmp(str,"macdef"))
       {
 	 // currently macdef is ignored
-	 if(fgets(str,255,f)==0)
+	 if(!read_line(f,str))
 	    break;
-	 for(;;)
-	 {
-	    if(fgets(str,255,f)==0)
-	       break;
-	    if(str[strspn(str," \t\n")]==0) // macdef ends with empty line
-	       break;
-	 }
+	 // macdef ends with empty line
+	 while(read_line(f,str) && str[strspn(str," \t\r\n")]!=0)
+	    ;
 	 continue;
       }
       if(!strcmp(str,"default"))
       {
-	 strcpy(chost,""); // ignore the default
+	 chost.set(""); // ignore the default
 	 continue;
       }
       if(!strcmp(str,"machine"))
       {
 	 if(host_found && user_found)
 	    break;
-	 if(fscanf(f,"%255s",str)!=1)
+	 if(!read_token(f,str))
 	    break;
-	 strcpy(chost,str);
+	 chost.set(str);
 	 // reset data for new machine.
-	 cuser[0]=0;
-	 cpass[0]=0;
-	 cacct[0]=0;
+	 cuser.set("");
+	 cpass.set("");
+	 cacct.set("");
 	 host_found=!strcasecmp(chost,h);
 	 user_found=false;
 	 continue;
       }
       if(!strcmp(str,"login"))
       {
-	 if(fscanf(f,"%255s",str)!=1)
+	 if(!read_token(f,str))
 	    break;
 	 if(strcasecmp(chost,h))
 	    continue;
-	 strcpy(cuser,str);
-	 cpass[0]=0;
-	 cacct[0]=0;
+	 cuser.set(str);
+	 cpass.set("");
+	 cacct.set("");
 	 user_found=(!u || !strcasecmp(cuser,u));
 	 continue;
       }
       if(!strcmp(str,"password"))
       {
-	 if(fscanf(f,"%255s",str)!=1)
+	 if(!read_token(f,str))
 	    break;
 	 if(strcasecmp(chost,h) || (u && strcasecmp(cuser,u)) || cpass[0])
 	    continue;
-	 strcpy(cpass,str);
-	 for(char *s=cpass; *s; s++)
+	 cpass.set(str);
+	 for(char *s=cpass.get_non_const(); *s; s++)
 	 {
 	    if(*s=='\\' && s[1]>='0' && s[1]<'8')
 	    {
@@ -133,23 +153,25 @@ NetRC::Entry *NetRC::LookupHost(const char *h,const char *u)
 	       memmove(s+1,s+1+n,strlen(s+1+n)+1);
 	    }
 	 }
+	 cpass.set_length(strlen(cpass));
 	 continue;
       }
       if(!strcmp(str,"account"))
       {
-	 if(fscanf(f,"%255s",str)!=1)
+	 if(!read_token(f,str))
 	    break;
 	 if(strcasecmp(chost,h) || (u && strcasecmp(cuser,u)) || cacct[0])
 	    continue;
-	 strcpy(cacct,str);
+	 cacct.set(str);
 	 continue;
       }
    }
    fclose(f);
    if(host_found && user_found)
    {
-      Log::global->Format(10,"found netrc entry: host=%s, user=%s, pass=%s, acct=%s\n",h,cuser,cpass,cacct);
-      return new Entry(h,cuser[0]?cuser:0,cpass[0]?cpass:0,cacct[0]?cacct:0);
+      Log::global->Format(10,"found netrc entry: host=%s, user=%s, pass=%s, acct=%s\n",h,cuser.get(),
+	 cpass[0]?"XXXX":"",cacct[0]?"XXXX":"");
+      return new Entry(h,cuser[0]?cuser.get():0,cpass[0]?cpass.get():0,cacct[0]?cacct.get():0);
    }
    return 0;
 }
