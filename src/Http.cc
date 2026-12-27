@@ -1001,6 +1001,8 @@ void Http::HandleHeaderLine(const char *name,const char *value)
       && xstrcmp(last_method,"PROPFIND"))
       {
 	 FileInfo *fi=fileset_for_info->curr();
+	 if(!fi)
+	    return;
 	 fi->SetSize(body_size);
 	 TrySuccess();
       }
@@ -1043,6 +1045,8 @@ void Http::HandleHeaderLine(const char *name,const char *value)
       if(mode==ARRAY_INFO && !propfind)
       {
 	 FileInfo *fi=fileset_for_info->curr();
+	 if(!fi)
+	    return;
 	 fi->SetDate(t,0);
 	 TrySuccess();
       }
@@ -1244,13 +1248,16 @@ int Http::Do()
    {
       if(propfind->Error())
       {
+	 // propfind owns the error text, so save it before the deletion.
+	 xstring_c err(propfind->ErrorText());
+	 bool fatal=propfind->ErrorFatal();
 	 propfind=0;
 	 if(mode==CHANGE_DIR)
 	 {
-	    SetError(NO_FILE,propfind->ErrorText());
+	    SetError(NO_FILE,err);
 	    return MOVED;
 	 }
-	 if(propfind->ErrorFatal())
+	 if(fatal && fileset_for_info)
 	    fileset_for_info->next();
 	 Disconnect();
 	 return MOVED;
