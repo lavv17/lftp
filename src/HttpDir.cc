@@ -179,7 +179,8 @@ static void decode_amps(xstring& s)
    };
    const struct pair *scan;
 
-   for(const char *a=s; a; a=strchr(a,'&'))
+   const char *a=s;
+   while(a && (a=strchr(a,'&'))!=0)
    {
       for(scan=table; scan->ch; scan++)
       {

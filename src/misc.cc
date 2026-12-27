@@ -960,42 +960,35 @@ const xstring& shell_encode(const char *string,int len)
    return (result);
 }
 
+/* Remove html tags in place and replace each &nbsp; with a space.
+   An unterminated tag is left as is. Returns the new length. */
 int remove_tags(char *buf)
 {
-   int len=strlen(buf);
-   int less = -1;
-   for(int i = 0; i < len;i++)
+   char *store=buf;
+   const char *scan=buf;
+   bool have_more=true; // is there '>' ahead?
+   while(*scan)
    {
-      if(strcmp(buf + i, "&nbsp;") == 0){
-        for(int j = 0; j < 6; j++)buf[i + j] = 0;
-        buf[i] = ' ';
-        i += 6;
-        i--;
-        continue;
+      if(*scan=='<' && have_more)
+      {
+	 const char *more=strchr(scan,'>');
+	 if(more)
+	 {
+	    scan=more+1;
+	    continue;
+	 }
+	 have_more=false;
       }
-      if(buf[i] == '<'){
-        less = i;
-        continue;
-
+      if(!strncmp(scan,"&nbsp;",6))
+      {
+	 *store++=' ';
+	 scan+=6;
+	 continue;
       }
-      if(buf[i] == '>'){
-        if(less != -1){
-          for(int j = less; j <= i; j++)buf[j] = 0;
-          less = -1;
-        }
-
-      }
+      *store++=*scan++;
    }
-   int zero = 0;
-   for(int i = 0; i < len;i++)
-   {
-     while(zero < i && buf[zero] != 0)zero++;
-     if(buf[i] != 0 and zero != i){
-      buf[zero] = buf[i];
-      buf[i] = 0;
-     }
-   }
-   return ++zero;
+   *store=0;
+   return store-buf;
 }
 
 void rtrim(char *s)
