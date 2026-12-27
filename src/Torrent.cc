@@ -2745,8 +2745,9 @@ void TorrentPeer::HandlePacket(Packet *p)
 	 if(!parent->HasMetadata())
 	    break;
 	 PacketBitField *pp=static_cast<PacketBitField*>(p);
-	 if(pp->bitfield->count()<(int)parent->total_pieces/8) {
-	    LogError(9,"bitfield length %d, expected %u",pp->bitfield->count(),parent->total_pieces/8);
+	 int expected_bytes=(parent->total_pieces+7)/8;
+	 if(pp->bitfield->count()<expected_bytes) {
+	    LogError(9,"bitfield length %d, expected %d",pp->bitfield->count(),expected_bytes);
 	    SetError("invalid bitfield length");
 	    break;
 	 }
@@ -3616,7 +3617,8 @@ TorrentPeer::unpack_status_t TorrentPeer::PacketBitField::Unpack(const Buffer *b
       return res;
    int bytes=length+4-unpacked;
    bitfield=new BitField(bytes*8);
-   memcpy(bitfield->get_non_const(),b->Get()+unpacked,bytes);
+   if(bytes>0)
+      memcpy(bitfield->get_non_const(),b->Get()+unpacked,bytes);
    unpacked+=bytes;
    return UNPACK_SUCCESS;
 }
@@ -3642,6 +3644,8 @@ TorrentPeer::unpack_status_t TorrentPeer::_PacketIBL::Unpack(const Buffer *b)
    res=Packet::Unpack(b);
    if(res!=UNPACK_SUCCESS)
       return res;
+   if(!HasBytes(12))
+      return UNPACK_WRONG_FORMAT;
    index=b->UnpackUINT32BE(unpacked);unpacked+=4;
    begin=b->UnpackUINT32BE(unpacked);unpacked+=4;
    req_length=b->UnpackUINT32BE(unpacked);unpacked+=4;
@@ -3679,7 +3683,8 @@ BitField::BitField(int bits) {
    bit_length=bits;
    int bytes=(bits+7)/8;
    get_space(bytes);
-   memset(buf,0,bytes);
+   if(bytes>0)
+      memset(buf,0,bytes);
    set_length(bytes);
 }
 bool BitField::get_bit(int i) const {
