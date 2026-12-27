@@ -1393,6 +1393,8 @@ void SFtp::Reconfig(const char *name)
    max_packets_in_flight=Query("max-packets-in-flight",c);
    if(max_packets_in_flight<1)
       max_packets_in_flight=1;
+   // all replies but one can be out of order
+   max_out_of_order=(max_packets_in_flight>64?max_packets_in_flight:64);
    if(max_packets_in_flight_slow_start>max_packets_in_flight)
       max_packets_in_flight_slow_start=max_packets_in_flight;
    size_read=Query("size-read",c);
