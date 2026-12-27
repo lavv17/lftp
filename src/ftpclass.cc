@@ -1004,6 +1004,7 @@ Ftp::Connection::Connection(const char *c)
    rest_pos=0;
 
    quit_sent=false;
+   received_150=false;
    fixed_pasv=false;
    translation_activated=false;
    sync_wait=1;	// expect server greetings

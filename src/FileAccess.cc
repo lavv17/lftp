@@ -69,6 +69,7 @@ void FileAccess::Init()
    rename_f=false;
    ascii=false;
    norest_manual=false;
+   fragile=false;
 
    entity_size=NO_SIZE;
    entity_date=NO_DATE;
