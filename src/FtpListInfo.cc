@@ -157,10 +157,9 @@ leave:
 FileSet *FtpListInfo::ParseShortList(const char *buf,int len)
 {
    FileSet *set=new FileSet;
-   char *line=0;
-   int line_alloc=0;
+   xstring line;
    int line_len;
-   for(;;)
+   while(len>0)
    {
       // workaround for some ftp servers
       if(len>=2 && buf[0]=='.' && buf[1]=='/')
@@ -195,10 +194,7 @@ FileSet *FtpListInfo::ParseShortList(const char *buf,int len)
 	 buf=nl+1;
 	 continue;
       }
-      if(line_alloc<line_len+1)
-	 line=string_alloca(line_alloc=line_len+128);
-      memcpy(line,buf,line_len);
-      line[line_len]=0;
+      line.nset(buf,line_len);
 
       len-=nl+1-buf;
       buf=nl+1;
@@ -605,6 +601,7 @@ FileInfo *ParseFtpLongList_MacWebStar(char *line,int *err,const char *tz)
    case('c'): // char
    case('p'): // pipe
    case('s'): // sock
+      delete fi;
       return 0;  // ignore
    default:
       ERR;
