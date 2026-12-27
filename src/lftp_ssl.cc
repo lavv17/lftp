@@ -557,9 +557,9 @@ void lftp_ssl_gnutls::copy_sid(const lftp_ssl_gnutls *o)
    if(res!=GNUTLS_E_SUCCESS && res!=GNUTLS_E_SHORT_MEMORY_BUFFER)
       return;
    session_data=xmalloc(session_data_size);
-   if(gnutls_session_get_data(o->session,session_data,&session_data_size)!=GNUTLS_E_SUCCESS)
-      return;
-   gnutls_session_set_data(session,session_data,session_data_size);
+   if(gnutls_session_get_data(o->session,session_data,&session_data_size)==GNUTLS_E_SUCCESS)
+      gnutls_session_set_data(session,session_data,session_data_size);
+   xfree(session_data);
 }
 
 #include <sha1.h>
@@ -1091,7 +1091,10 @@ int lftp_ssl_openssl::verify_crl(X509_STORE_CTX *ctx)
         /*
          * Verify the signature on this CRL
          */
-        if (X509_CRL_verify(crl, X509_get_pubkey(xs)) <= 0) {
+        EVP_PKEY *pubkey = X509_get_pubkey(xs);
+        int verified = X509_CRL_verify(crl, pubkey);
+        EVP_PKEY_free(pubkey);
+        if (verified <= 0) {
             Log::global->Format(0,"Invalid signature on CRL!\n");
             X509_STORE_CTX_set_error(ctx, X509_V_ERR_CRL_SIGNATURE_FAILURE);
             X509_OBJECT_free(obj); obj=0;
@@ -1141,7 +1144,7 @@ int lftp_ssl_openssl::verify_crl(X509_STORE_CTX *ctx)
                 Log::global->Format(0,
 		    "Certificate with serial %ld (0x%lX) revoked per CRL from issuer %s\n",
                         serial, serial, cp ? cp : "(ERROR)");
-                free(cp); cp=0;
+                OPENSSL_free(cp); cp=0;
 
                 X509_STORE_CTX_set_error(ctx, X509_V_ERR_CERT_REVOKED);
                 X509_OBJECT_free(obj); obj=0;
@@ -1330,6 +1333,7 @@ void lftp_ssl_openssl::check_certificate()
   bool check_hostname = ResMgr::QueryBool("ssl:check-hostname", hostname);
   if(!check_hostname) {
     Log::global->Format(0, "WARNING: Certificate verification: hostname checking disabled\n");
+    X509_free(server_cert);
     return;
   }
 
@@ -1499,6 +1503,7 @@ void lftp_ssl_openssl::check_certificate()
     if(peer_CN)
       OPENSSL_free(peer_CN);
   }
+  X509_free(server_cert);
 }
 /* end curl code */
 
@@ -1528,8 +1533,8 @@ int lftp_ssl_openssl::verify_callback(int ok,X509_STORE_CTX *ctx)
       char *issuer_line  = X509_NAME_oneline(issuer, NULL, 0);
       Log::global->Format(3,"Certificate depth: %d; subject: %s; issuer: %s\n",
 			  depth,subject_line,issuer_line);
-      free(subject_line);
-      free(issuer_line);
+      OPENSSL_free(subject_line);
+      OPENSSL_free(issuer_line);
    }
 
    if(ok && !verify_crl(ctx))
