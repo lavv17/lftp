@@ -74,10 +74,9 @@ void xml_context::push(const char *s)
 
    if(in("DAV:response"))
    {
-      delete fi;
-      fi=new FileInfo;
+      fi=new FileInfo;	// Ref deletes the old value
    }
-   else if(in("DAV:collection"))
+   else if(in("DAV:collection") && fi)
    {
       fi->SetType(fi->DIRECTORY);
       fi->SetMode(0755);
@@ -105,10 +104,14 @@ void xml_context::pop()
 void xml_context::process_chardata()
 {
    log_data();
+   if(!fi)
+      return;  // text outside of DAV:response
    if(in("DAV:href","DAV:response"))
    {
       ParsedURL u(chardata,true);
       xstring& s=u.path;
+      if(!s)
+	 return;
       bool is_directory=false;
       if(s.last_char()=='/')
       {
