@@ -337,7 +337,7 @@ lftp_ssl_gnutls::lftp_ssl_gnutls(int fd1,handshake_mode_t m,const char *h)
 	 fprintf(stderr,"WARNING: failed to configure server name indication (SNI) TLS extension\n");
    }
 }
-void lftp_ssl_gnutls::load_keys()
+void lftp_ssl_gnutls::load_keys(bool own_key)
 {
    gnutls_certificate_allocate_credentials(&cred);
    int res;
@@ -361,7 +361,7 @@ void lftp_ssl_gnutls::load_keys()
 #endif
    const char *key_file =ResMgr::Query("ssl:key-file",hostname);
    const char *cert_file=ResMgr::Query("ssl:cert-file",hostname);
-   if(key_file && key_file[0] && cert_file && cert_file[0])
+   if(own_key && key_file && key_file[0] && cert_file && cert_file[0])
    {
       res=gnutls_certificate_set_x509_key_file(cred,cert_file,key_file,GNUTLS_X509_FMT_PEM);
       if(res<0)
@@ -904,8 +904,10 @@ lftp_ssl_openssl::lftp_ssl_openssl(int fd1,handshake_mode_t m,const char *h)
 	 fprintf(stderr,"WARNING: failed to configure server name indication (SNI) TLS extension\n");
    }
 }
-void lftp_ssl_openssl::load_keys()
+void lftp_ssl_openssl::load_keys(bool own_key)
 {
+   if(!own_key)
+      return;
    const char *key_file =ResMgr::Query("ssl:key-file",hostname);
    const char *cert_file=ResMgr::Query("ssl:cert-file",hostname);
    if(key_file && !*key_file)
