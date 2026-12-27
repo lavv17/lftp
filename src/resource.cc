@@ -349,7 +349,7 @@ static ResType lftp_vars[] = {
    {"mirror:overwrite",		 "no",	  ResMgr::BoolValidate,ResMgr::NoClosure},
 
    {"sftp:auto-confirm",	 "no",	  ResMgr::BoolValidate,0},
-   {"sftp:max-packets-in-flight","16",	  ResMgr::UNumberValidate,0},
+   {"sftp:max-packets-in-flight","64",	  ResMgr::UNumberValidate,0},
    {"sftp:protocol-version",	 "6",	  ResMgr::UNumberValidate,0},
    {"sftp:size-read",		 "32k",	  ResMgr::UNumberValidate,0},
    {"sftp:size-write",		 "32k",	  ResMgr::UNumberValidate,0},
