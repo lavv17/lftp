@@ -766,6 +766,9 @@ lftp_ssl_openssl_instance::lftp_ssl_openssl_instance()
 	 {"-TLS1.0",SSL_OP_NO_TLSv1},
 	 {"-TLS1.1",SSL_OP_NO_TLSv1_1},
 	 {"-TLS1.2",SSL_OP_NO_TLSv1_2},
+#ifdef SSL_OP_NO_TLSv1_3
+	 {"-TLS1.3",SSL_OP_NO_TLSv1_3},
+#endif
 	 {"",0}
       };
       char *to_parse=alloca_strdup(priority);
