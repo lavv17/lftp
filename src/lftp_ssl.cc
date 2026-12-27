@@ -1180,8 +1180,8 @@ static bool convert_from_utf8(char *str,int len)
 /* begin curl code */
 /* Copyright (c) 1998 - 2014, Daniel Stenberg, <daniel@haxx.se> */
 #define Curl_raw_toupper c_toupper
-#define Curl_raw_equal !strcmp
-#define Curl_raw_nequal !strncmp
+#define Curl_raw_equal !strcasecmp
+#define Curl_raw_nequal !strncasecmp
 #define Curl_inet_pton inet_pton
 #if INET6
 # define ENABLE_IPV6 1
