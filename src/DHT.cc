@@ -433,7 +433,7 @@ void DHT::HandlePacket(BeNode *p,const sockaddr_u& src)
 	 SendMessage(NewReply(t,r),src);
       } else if(q.eq("find_node")) {
 	 const xstring& target=a->lookup_str("target");
-	 if(!target)
+	 if(target.length()!=20)
 	    return;
 	 int nodes_count=AddNodesToReply(r,target,want_n4,want_n6);
 	 LogSend(5,xstring::format("DHT find_node reply with %d nodes to %s",nodes_count,src.to_string()));
