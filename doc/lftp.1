@@ -1560,7 +1560,8 @@ Otherwise the verification will depend on cmd:verify-path setting.
 .TP
 .BR color:use-color " (tri-boolean)"
 when true, cls command and completion output colored file listings according to color:dir-colors setting.
-When set to auto, colors are used when output is a terminal.
+When set to auto, colors are used when output is a terminal and the environment
+variable NO_COLOR is not set.
 .TP
 .BR color:dir-colors " (string)"
 file listing color description. By default the value of LS_COLORS environment variable is used. See dircolors(1).

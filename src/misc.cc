@@ -452,6 +452,11 @@ int guess_year(int month,int day,int hour,int minute)
       year++;
    return year;
 }
+bool no_color_env()
+{
+   const char *e=getenv("NO_COLOR");
+   return e && *e;
+}
 int percent(off_t offset,off_t size)
 {
    if(offset>=size)

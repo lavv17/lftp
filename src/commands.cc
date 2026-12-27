@@ -1450,7 +1450,7 @@ CMD(ls)
    if(!nlist)
    {
       FileCopyPeerDirList *dir_list=new FileCopyPeerDirList(session->Clone(),args.borrow());
-      dir_list->UseColor(ResMgr::QueryTriBool("color:use-color",0,(!output && isatty(1))));
+      dir_list->UseColor(ResMgr::QueryTriBool("color:use-color",0,(!output && isatty(1) && !no_color_env())));
       src_peer=dir_list;
    }
    else
