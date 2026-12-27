@@ -1051,7 +1051,7 @@ Ftp::Connection::Connection(const char *c)
    stat_timer.SetResource("ftp:stat-interval",closure);
    waiting_150_timer.SetResource("ftp:waiting-150-timeout",closure);
 #if USE_SSL
-   waiting_ssl_shutdown.SetResource("ftp:ssl-shutdown-timeout",closure);
+   waiting_ssl_timer.SetResource("ftp:ssl-shutdown-timeout",closure);
 #endif
 }
 
@@ -2402,6 +2402,7 @@ int   Ftp::Do()
       if(conn->prot=='P')
       {
 	 Ref<lftp_ssl> ssl(new lftp_ssl(conn->data_sock,lftp_ssl::CLIENT,hostname));
+	 ssl->set_half_close();
 	 if(QueryBool("ssl-data-use-keys",hostname) || !conn->control_ssl)
 	    ssl->load_keys();
 	 // share session id between control and data connections.

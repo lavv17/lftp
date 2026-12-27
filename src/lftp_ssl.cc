@@ -49,9 +49,37 @@ lftp_ssl_base::lftp_ssl_base(int fd1,handshake_mode_t m,const char *h)
    fd=fd1;
    handshake_done=false;
    goodbye_done=false;
+   goodbye_sent=false;
+   half_close=false;
    handshake_mode=m;
    fatal=false;
    cert_error=false;
+}
+void lftp_ssl_base::set_goodbye_sent()
+{
+   goodbye_sent=true;
+   if(half_close)
+      ::shutdown(fd,SHUT_WR);
+}
+/* Our close-notify is sent, now the peer should close the connection too.
+   Some peers never do that, so limit the wait. The time is counted since
+   the peer has acknowledged all the data, as an upload can still be in
+   flight in the socket buffer for a long time. */
+bool lftp_ssl_base::goodbye_timeout()
+{
+   if(!goodbye_timer)
+      goodbye_timer=new Timer("ftp:ssl-shutdown-timeout",hostname);
+   else if(goodbye_timer->Stopped())
+   {
+      Log::global->Format(9,"ssl: no close-notify from the peer, closing anyway\n");
+      return true;
+   }
+   if(SocketBuffered(fd)>0)
+   {
+      goodbye_timer->Reset();
+      SMTask::current->Timeout(100); // there is no event for acknowledged data
+   }
+   return false;
 }
 void lftp_ssl_base::set_error(const char *s1,const char *s2)
 {
@@ -351,29 +379,42 @@ void lftp_ssl_gnutls::load_keys()
       Log::global->Format(9, "Loaded %d CRLs\n", res);
    gnutls_credentials_set(session, GNUTLS_CRD_CERTIFICATE, cred);
 }
-/* Try to shutdown the tls connection, return 1 if needed to call again otherwise 0*/
+/* Send close-notify, then read and discard everything until the peer closes the
+   connection. If we closed the socket with unread data (e.g. TLS1.3 session
+   tickets), the kernel would send RST and the peer could lose the end of an
+   upload. Returns RETRY if it should be called again. */
 int lftp_ssl_gnutls::shutdown()
 {
-   int res;
-   if(handshake_done) {
-      res = gnutls_bye(session,GNUTLS_SHUT_RDWR);
-      if (res == GNUTLS_E_SUCCESS) {
-         goodbye_done = true;
-         return DONE;
-      } else if (res == GNUTLS_E_AGAIN || res == GNUTLS_E_INTERRUPTED) {
-         /* In ideal world we would not need this if, but windows does not
-          * send close-notify, so do not wait on server close-notify */
-         if (gnutls_record_get_direction(session) == 0) {
-            goodbye_done = true;
-            return DONE;
-         }
-         return RETRY;
-      }
-      fatal=check_fatal(res);
-      set_error("gnutls_bye",gnutls_strerror(res));
-      return ERROR;
+   if(goodbye_done)
+      return DONE;
+   if(!handshake_done)
+   {
+      goodbye_done=true;
+      return DONE;
    }
-   goodbye_done = true;
+   int res;
+   if(!goodbye_sent)
+   {
+      errno=0;
+      res=gnutls_bye(session,GNUTLS_SHUT_WR);
+      if(res==GNUTLS_E_AGAIN || res==GNUTLS_E_INTERRUPTED)
+	 return RETRY;
+      if(res<0)
+      {
+	 fatal=check_fatal(res);
+	 set_error("gnutls_bye",gnutls_strerror(res));
+	 return ERROR;
+      }
+      set_goodbye_sent();
+   }
+   char trash[0x1000];
+   do
+      res=gnutls_record_recv(session,trash,sizeof(trash));
+   while(res>0 || res==GNUTLS_E_INTERRUPTED);
+   if(res==GNUTLS_E_AGAIN && !goodbye_timeout())
+      return RETRY;
+   // All data is sent already, so it is not important how the peer has closed.
+   goodbye_done=true;
    return DONE;
 }
 lftp_ssl_gnutls::~lftp_ssl_gnutls()
@@ -755,6 +796,11 @@ lftp_ssl_openssl_instance::lftp_ssl_openssl_instance()
 #endif
    ssl_ctx=SSL_CTX_new(SSLv23_client_method());
    long options=SSL_OP_ALL|SSL_OP_NO_TICKET|SSL_OP_NO_SSLv2;
+#ifdef SSL_OP_IGNORE_UNEXPECTED_EOF
+   // Many servers just close the connection without close-notify. Before version
+   // 3.0 OpenSSL took that as EOF, same as our GnuTLS code does.
+   options|=SSL_OP_IGNORE_UNEXPECTED_EOF;
+#endif
    const char *priority=ResMgr::Query("ssl:priority", 0);
    if(priority && *priority)
    {
@@ -875,22 +921,42 @@ void lftp_ssl_openssl::load_keys()
       }
    }
 }
-int lftp_ssl_openssl::shutdown()
+int lftp_ssl_openssl::shutdown() // see lftp_ssl_gnutls::shutdown
 {
-   int res;
-   if(handshake_done) {
-      res = SSL_shutdown(ssl);
-      if (res == 1) {
-         goodbye_done = true;
-         return DONE;
-      } else if (res == 0) {
-         return RETRY;
-      }
-      fatal=check_fatal(res);
-      set_error("SSL_shutdown",strerror());
-      return ERROR;
+   if(goodbye_done)
+      return DONE;
+   if(!handshake_done)
+   {
+      goodbye_done=true;
+      return DONE;
    }
-   goodbye_done = true;
+   int res;
+   if(!goodbye_sent)
+   {
+      ERR_clear_error();
+      errno=0;
+      res=SSL_shutdown(ssl);
+      if(res<0)
+      {
+	 if(should_retry(res))
+	    return RETRY;
+	 fatal=check_fatal(res);
+	 set_error("SSL_shutdown",strerror());
+	 return ERROR;
+      }
+      set_goodbye_sent();
+   }
+   char trash[0x1000];
+   do {
+      ERR_clear_error();
+      errno=0;
+      res=SSL_read(ssl,trash,sizeof(trash));
+   } while(res>0);
+   if(should_retry(res) && !goodbye_timeout())
+      return RETRY;
+   // All data is sent already, so it is not important how the peer has closed.
+   ERR_clear_error();
+   goodbye_done=true;
    return DONE;
 }
 lftp_ssl_openssl::~lftp_ssl_openssl()
@@ -903,8 +969,25 @@ static lftp_ssl_openssl *verify_callback_ssl;
 
 bool lftp_ssl_openssl::check_fatal(int res)
 {
+   // peek at the error, as strerror() will need it
    return !(SSL_get_error(ssl,res)==SSL_ERROR_SYSCALL
-	    && (ERR_get_error()==0 || temporary_network_error(errno)));
+	    && (ERR_peek_error()==0 || temporary_network_error(errno)));
+}
+/* The error queue must be cleared before the SSL call for this to be reliable */
+bool lftp_ssl_openssl::should_retry(int res)
+{
+   if(res>0)
+      return false;
+   switch(SSL_get_error(ssl,res))
+   {
+   case SSL_ERROR_WANT_READ:
+   case SSL_ERROR_WANT_WRITE:
+   case SSL_ERROR_WANT_X509_LOOKUP:
+      return true;
+   case SSL_ERROR_SYSCALL:
+      return E_RETRY(errno);
+   }
+   return false;
 }
 
 int lftp_ssl_openssl::do_handshake()
@@ -916,15 +999,14 @@ int lftp_ssl_openssl::do_handshake()
       // FIXME: SSL_accept
       return RETRY;
    }
+   ERR_clear_error();
    errno=0;
    verify_callback_ssl=this;
    int res=SSL_connect(ssl);
    verify_callback_ssl=0;
    if(res<=0)
    {
-      if(BIO_sock_should_retry(res))
-	 return RETRY;
-      else if (SSL_want_x509_lookup(ssl))
+      if(should_retry(res))
 	 return RETRY;
       else // error
       {
@@ -945,13 +1027,12 @@ int lftp_ssl_openssl::read(char *buf,int size)
    int res=do_handshake();
    if(res!=DONE)
       return res;
+   ERR_clear_error();
    errno=0;
    res=SSL_read(ssl,buf,size);
    if(res<0)
    {
-      if(BIO_sock_should_retry(res))
-	 return RETRY;
-      else if (SSL_want_x509_lookup(ssl))
+      if(should_retry(res))
 	 return RETRY;
       else // error
       {
@@ -971,13 +1052,12 @@ int lftp_ssl_openssl::write(const char *buf,int size)
       return res;
    if(size==0)
       return 0;
+   ERR_clear_error();
    errno=0;
    res=SSL_write(ssl,buf,size);
    if(res<0)
    {
-      if(BIO_sock_should_retry(res))
-	 return RETRY;
-      else if (SSL_want_x509_lookup(ssl))
+      if(should_retry(res))
 	 return RETRY;
       else // error
       {
@@ -1006,7 +1086,15 @@ const char *lftp_ssl_openssl::strerror()
 #if OPENSSL_VERSION_NUMBER < 0x10100000L || (defined (LIBRESSL_VERSION_NUMBER) && LIBRESSL_VERSION_NUMBER < 0x3000000fL)
    SSL_load_error_strings();
 #endif
-   int error=ERR_get_error();
+   int saved_errno=errno;
+   unsigned long error=ERR_get_error();
+   if(error==0)
+   {
+      // not an OpenSSL error, e.g. connection reset
+      if(saved_errno)
+	 return ::strerror(saved_errno);
+      return "connection closed by peer";
+   }
    const char *ssl_error=0;
    if(ERR_GET_LIB(error)==ERR_LIB_SSL)
       ssl_error=ERR_reason_error_string(error);

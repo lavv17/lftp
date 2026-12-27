@@ -33,9 +33,18 @@
 
 #include "Ref.h"
 #include "xstring.h"
+#include "Timer.h"
+#include "network.h"
 
-class lftp_ssl_base
+class lftp_ssl_base : protected Networker
 {
+   Ref<Timer> goodbye_timer;
+   bool half_close;
+protected:
+   bool goodbye_sent;
+   void set_goodbye_sent();
+   // returns true when it makes no sense to wait for the peer's goodbye any more
+   bool goodbye_timeout();
 public:
    bool handshake_done;
    bool goodbye_done;
@@ -49,6 +58,10 @@ public:
    lftp_ssl_base(int fd,handshake_mode_t m,const char *host=0);
 
    enum code { RETRY=-2, ERROR=-1, DONE=0 };
+
+   // Close the sending side of the socket after our goodbye. This is for sockets
+   // which are not used after TLS shutdown; some peers wait for TCP FIN.
+   void set_half_close() { half_close=true; }
 
    void set_error(const char *s1,const char *s2);
    void set_cert_error(const char *s,const xstring& fp);
@@ -125,6 +138,7 @@ class lftp_ssl_openssl : public lftp_ssl_base
    static Ref<lftp_ssl_openssl_instance> instance;
    SSL *ssl;
    bool check_fatal(int res);
+   bool should_retry(int res);
    int do_handshake();
    const char *strerror();
    static const xstring& get_fp(X509 *crt);

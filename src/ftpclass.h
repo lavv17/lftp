@@ -146,7 +146,6 @@ class Ftp : public NetAccess
       bool sscn_on;
       xstring auth_args_supported;
       bool ssl_is_activated() { return control_ssl!=0; }
-      Timer waiting_ssl_shutdown;
 #else
       bool ssl_is_activated() { return false; }
 #endif
