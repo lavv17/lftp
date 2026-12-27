@@ -720,8 +720,14 @@ static void lftp_ssl_write_rnd()
 
 void lftp_ssl_openssl::global_init()
 {
-   if(!instance)
-      instance=new lftp_ssl_openssl_instance();
+   if(instance)
+      return;
+   instance=new lftp_ssl_openssl_instance();
+   // OpenSSL installs an exit handler to free its data. Exit handlers run in the
+   // reverse order, so add ours now to free the context before that.
+   static bool atexit_done;
+   if(!atexit_done)
+      atexit_done=(atexit(global_deinit)==0);
 }
 void lftp_ssl_openssl::global_deinit()
 {
