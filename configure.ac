@@ -21,6 +21,7 @@ dnl Checks for programs.
 AC_PROG_CC
 gl_EARLY
 AC_PROG_CXX
+PKG_PROG_PKG_CONFIG
 
 AC_PROG_YACC
 if test x$ac_cv_lib_fl_yywrap = xno; then
@@ -293,7 +294,6 @@ case "$with_openssl" in
 			with_gnutls=no;;
 esac
 if test x$with_gnutls = xyes; then
-   PKG_PROG_PKG_CONFIG
    PKG_CHECK_MODULES([LIBGNUTLS], [gnutls >= 1.0.0], [
       AC_DEFINE([USE_GNUTLS], 1, [Define to 1 when using GNU TLS library])
       gnutls_version_code=`$PKG_CONFIG --modversion gnutls | $AWK -F. '{ printf "0x%02X%02X%02X\n",$1,$2,$3 }'`
@@ -304,14 +304,7 @@ if test x$with_openssl = xyes -a x"$LIBGNUTLS_LIBS" = x; then
    LFTP_OPENSSL_CHECK
 fi
 
-AX_CHECK_ZLIB([
-   AC_SUBST([ZLIB],[-lz])
-   r=""; test "$enable_rpath" = yes -a "$ZLIB_HOME" != /usr && r=" -R${ZLIB_HOME}/lib"
-   AC_SUBST([ZLIB_LDFLAGS],["-L${ZLIB_HOME}/lib$r"])
-   AC_SUBST([ZLIB_CPPFLAGS],["-I${ZLIB_HOME}/include"])
-],[
-   AC_MSG_ERROR([cannot find -lz library, install zlib-devel package])
-])
+PKG_CHECK_MODULES([ZLIB], [zlib])
 
 AX_LIB_EXPAT
 if test "x$HAVE_EXPAT" = xyes; then
