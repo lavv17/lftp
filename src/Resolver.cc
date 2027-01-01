@@ -219,6 +219,7 @@ int   Resolver::Do()
 	 DoGethostbyname();
 	 if(Deleted())
 	    return MOVED;
+	 buf->PutEOF();
       }
    }
 
