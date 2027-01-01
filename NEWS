@@ -7,9 +7,16 @@ Version 4.9.4 - 2027-01-XX
 * put: fixed retry counting.
 * pget: new option --priority-ends to get the first and last pieces first.
 * mirror: use xfer:destination-directory as the default target directory.
+* mirror: don't let file names add commands to a script (security).
+* mirror: fixed a stall in the next rounds of --loop.
+* cat: fixed a hang after an error when cmd:fail-exit is set.
 * color: respect NO_COLOR environment variable.
 * netrc: accept long passwords; don't show passwords in debug output.
+* names in remote listings, like file:x, are not taken as URLs (security).
+* don't expand local bookmarks and slots in URLs sent by servers (security).
 * fish: reject file names with slashes in remote listings (security).
+* ftp, fish: refuse names with line breaks, they could add commands
+  (security).
 * ftp: warn when TLS fails and the connection continues without encryption.
 * ftp: fixed dates in Windows listings (noon, midnight, four digit years).
 * ftp: fixed OS/2 listings.
@@ -22,6 +29,9 @@ Version 4.9.4 - 2027-01-XX
 * http: use another Digest challenge if the algorithm is not supported.
 * http: report invalid chunk sizes as an error.
 * http: fixed quoted URL in meta refresh tags.
+* http: fixed a wrong directory after cd to /~user with http:use-propfind, rm
+  could delete a file in the root directory.
+* http: don't list the directory itself in PROPFIND listings of / and /~user.
 * sftp: new setting sftp:skip-fsetstat.
 * sftp: changed the default of sftp:max-packets-in-flight to 64 (faster).
 * ssl: ssl:priority supports TLS1.3 with openssl.
@@ -34,6 +44,7 @@ Version 4.9.4 - 2027-01-XX
   malformed data from servers and peers (security).
 * fixed connecting when the locale charset is not known to iconv, e.g. in
   C locale on macOS.
+* fixed a heap buffer overflow (security).
 * fixed a core dump on exit.
 * fixed memory leaks.
 * fixed build with openssl 4 and on Solaris.
