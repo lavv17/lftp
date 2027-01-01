@@ -3510,10 +3510,10 @@ const char *TorrentPeer::Packet::GetPacketTypeText() const
 TorrentPeer::unpack_status_t TorrentPeer::Packet::Unpack(const Buffer *b)
 {
    unpacked=0;
-   if(b->Size()<4)
+   if(b->Size()<LENGTH_SIZE)
       return b->Eof()?UNPACK_PREMATURE_EOF:UNPACK_NO_DATA_YET;
    length=b->UnpackUINT32BE(0);
-   unpacked+=4;
+   unpacked+=LENGTH_SIZE;
    if(length==0) {
       type=MSG_KEEPALIVE;
       return UNPACK_SUCCESS;
@@ -3522,9 +3522,9 @@ TorrentPeer::unpack_status_t TorrentPeer::Packet::Unpack(const Buffer *b)
       LogError(4,"invalid length %d",length);
       return UNPACK_WRONG_FORMAT;
    }
-   if(b->Size()<length+4)
+   if(b->Size()<LENGTH_SIZE+length)
       return b->Eof()?UNPACK_PREMATURE_EOF:UNPACK_NO_DATA_YET;
-   int t=b->UnpackUINT8(4);
+   int t=b->UnpackUINT8(unpacked);
    unpacked++;
    if(!is_valid_reply(t)) {
       LogError(4,"unknown packet type %d, length %d",t,length);
@@ -3615,9 +3615,9 @@ TorrentPeer::unpack_status_t TorrentPeer::PacketBitField::Unpack(const Buffer *b
    res=Packet::Unpack(b);
    if(res!=UNPACK_SUCCESS)
       return res;
-   int bytes=length+4-unpacked;
+   int bytes=BytesLeft();
    bitfield=new BitField(bytes*8);
-   if(bytes>0)
+   if(bytes>0) // the buffer is null for an empty bitfield
       memcpy(bitfield->get_non_const(),b->Get()+unpacked,bytes);
    unpacked+=bytes;
    return UNPACK_SUCCESS;
@@ -3644,7 +3644,7 @@ TorrentPeer::unpack_status_t TorrentPeer::_PacketIBL::Unpack(const Buffer *b)
    res=Packet::Unpack(b);
    if(res!=UNPACK_SUCCESS)
       return res;
-   if(!HasBytes(12))
+   if(BytesLeft()<12)
       return UNPACK_WRONG_FORMAT;
    index=b->UnpackUINT32BE(unpacked);unpacked+=4;
    begin=b->UnpackUINT32BE(unpacked);unpacked+=4;
@@ -3683,7 +3683,7 @@ BitField::BitField(int bits) {
    bit_length=bits;
    int bytes=(bits+7)/8;
    get_space(bytes);
-   if(bytes>0)
+   if(bytes>0) // buf is null otherwise
       memset(buf,0,bytes);
    set_length(bytes);
 }

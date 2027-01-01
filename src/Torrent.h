@@ -701,11 +701,13 @@ public:
 	    || p==MSG_EXTENDED;
       }
    protected:
+      // size of the length field, which is not included in the length itself
+      static const int LENGTH_SIZE = 4;
       int length;
       int unpacked;
       packet_type type;
-      // check that the packet has at least n bytes not unpacked yet
-      bool HasBytes(int n) const { return length+4-unpacked>=n; }
+      // number of bytes in the packet which are not unpacked yet
+      int BytesLeft() const { return LENGTH_SIZE+length-unpacked; }
    public:
       Packet(packet_type t);
       Packet() { length=0; }
@@ -716,7 +718,7 @@ public:
       int GetLength() const { return length; }
       packet_type GetPacketType() const { return type; }
       const char *GetPacketTypeText() const;
-      void DropData(SMTaskRef<IOBuffer>& b) { b->Skip(4+length); }
+      void DropData(SMTaskRef<IOBuffer>& b) { b->Skip(LENGTH_SIZE+length); }
       bool TypeIs(packet_type t) const { return type==t; }
       static unpack_status_t UnpackBencoded(const Buffer *b,int *offset,int limit,Ref<BeNode> *out);
    };
@@ -731,7 +733,7 @@ public:
 	    res=Packet::Unpack(b);
 	    if(res!=UNPACK_SUCCESS)
 	       return res;
-	    if(!HasBytes(4))
+	    if(BytesLeft()<4)
 	       return UNPACK_WRONG_FORMAT;
 	    piece=b->UnpackUINT32BE(unpacked);
 	    unpacked+=4;
@@ -789,11 +791,11 @@ public:
 	    res=Packet::Unpack(b);
 	    if(res!=UNPACK_SUCCESS)
 	       return res;
-	    if(!HasBytes(8))
+	    if(BytesLeft()<8)
 	       return UNPACK_WRONG_FORMAT;
 	    index=b->UnpackUINT32BE(unpacked);unpacked+=4;
 	    begin=b->UnpackUINT32BE(unpacked);unpacked+=4;
-	    unsigned bytes=length+4-unpacked;
+	    int bytes=BytesLeft();
 	    data.nset(b->Get()+unpacked,bytes);
 	    unpacked+=bytes;
 	    return UNPACK_SUCCESS;
@@ -817,7 +819,7 @@ public:
 	    res=Packet::Unpack(b);
 	    if(res!=UNPACK_SUCCESS)
 	       return res;
-	    if(!HasBytes(2))
+	    if(BytesLeft()<2)
 	       return UNPACK_WRONG_FORMAT;
 	    port=b->UnpackUINT16BE(unpacked);
 	    unpacked+=2;
@@ -853,13 +855,14 @@ public:
 	    res=Packet::Unpack(b);
 	    if(res!=UNPACK_SUCCESS)
 	       return res;
-	    if(!HasBytes(1))
+	    if(BytesLeft()<1)
 	       return UNPACK_WRONG_FORMAT;
 	    code=b->UnpackUINT8(unpacked); unpacked++;
-	    res=UnpackBencoded(b,&unpacked,length+4,&data);
-	    if(unpacked<length+4) {
-	       appendix.nset(b->Get()+unpacked,length+4-unpacked);
-	       unpacked=length+4;
+	    res=UnpackBencoded(b,&unpacked,LENGTH_SIZE+length,&data);
+	    int bytes=BytesLeft();
+	    if(bytes>0) {
+	       appendix.nset(b->Get()+unpacked,bytes);
+	       unpacked+=bytes;
 	    }
 	    return res;
 	 }
