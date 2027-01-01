@@ -767,9 +767,13 @@ IOBufferFDStream::~IOBufferFDStream() {}
 #define super IOBuffer
 int IOBufferFileAccess::Get_LL(int size)
 {
-   if(max_buf && Size()>=max_buf) {
-      session->SuspendSlave();
-      return 0;
+   if(max_buf) {
+      if(Size()>=max_buf) {
+	 session->SuspendSlave();
+	 return 0;
+      }
+      if(size>max_buf-Size())
+	 size=max_buf-Size();
    }
    session->ResumeSlave();
 
