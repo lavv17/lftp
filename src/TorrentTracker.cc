@@ -39,7 +39,7 @@
 void TorrentTracker::AddURL(const char *url)
 {
    LogNote(4,"Tracker URL is `%s'",url);
-   ParsedURL u(url,true);
+   ParsedURL u(url,true,true,false);
    if(u.proto.ne("http") && u.proto.ne("https") && u.proto.ne("udp")) {
       LogError(1,"unsupported tracker protocol `%s', must be http, https or udp",u.proto.get());
       return;
@@ -140,7 +140,7 @@ int TorrentTracker::Do()
 void TorrentTracker::CreateTrackerBackend()
 {
    backend=0;
-   ParsedURL u(GetURL(),true);
+   ParsedURL u(GetURL(),true,true,false);
    if(u.proto.eq("udp")) {
       backend=new UdpTracker(this,&u);
    } else if(u.proto.eq("http") || u.proto.eq("https")) {

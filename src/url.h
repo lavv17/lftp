@@ -35,8 +35,8 @@ public:
    xstring_c orig_url;
 
    ParsedURL() {}
-   ParsedURL(const char *url,bool proto_required=false,bool use_rfc1738=true);
-   void parse(const char *url,bool proto_required=false,bool use_rfc1738=true);
+   ParsedURL(const char *url,bool proto_required=false,bool use_rfc1738=true,bool local_aliases=true);
+   void parse(const char *url,bool proto_required=false,bool use_rfc1738=true,bool local_aliases=true);
    ~ParsedURL();
 
    xstring& CombineTo(xstring &buf,const char *home=0,bool use_rfc1738=true) const;
@@ -77,7 +77,7 @@ public:
    static const xstring& encode(const char *s,const char *unsafe,unsigned flags=0) { return encode(s,strlen(s),unsafe,flags); }
    static const xstring& decode(const char *) __attribute__((warn_unused_result));
 
-   static bool is_url(const char *p);
+   static bool is_url(const char *p,bool local_aliases=true);
    static int path_index(const char *p);
    static const char *path_ptr(const char *p);
    static bool dir_needs_trailing_slash(const char *proto);

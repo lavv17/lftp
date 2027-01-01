@@ -108,7 +108,7 @@ void xml_context::process_chardata()
       return;  // text outside of DAV:response
    if(in("DAV:href","DAV:response"))
    {
-      ParsedURL u(chardata,true);
+      ParsedURL u(chardata,true,true,false);
       xstring& s=u.path;
       if(!s)
 	 return;

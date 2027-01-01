@@ -736,7 +736,7 @@ void MirrorJob::HandleChdir(FileAccessRef& session, int &redirections)
 	    eprintf(_("%s: received redirection to `%s'\n"),"mirror",loc_c);
 
 	    char *loc=alloca_strdup(loc_c);
-	    ParsedURL u(loc,true);
+	    ParsedURL u(loc,true,true,false);
 
 	    bool is_file=(last_char(loc)!='/');
 	    if(!u.proto)

@@ -633,7 +633,7 @@ bool GenericParseListInfo::ResolveRedirect(const FileInfo *fi)
    redir_fi->Need(fi->need);
 
    xstring loc(fi->GetRedirect());
-   ParsedURL u(loc,true);
+   ParsedURL u(loc,true,true,false);
    if(!u.proto) {
       // relative URI
       redir_session=session->Clone();

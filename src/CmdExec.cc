@@ -410,7 +410,7 @@ int CmdExec::Do()
 		  }
 
 		  char *loc=alloca_strdup(loc_c);
-		  ParsedURL u(loc,true);
+		  ParsedURL u(loc,true,true,false);
 		  if(!u.proto)
 		  {
 		     bool is_file=(last_char(loc)!='/');
