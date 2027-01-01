@@ -82,6 +82,7 @@ class Ftp : public NetAccess
       bool quit_sent;
       bool fixed_pasv;	  // had to fix PASV address.
       bool translation_activated;
+      xstring_c send_charset;	 // what commands are converted to, once it is
       bool proxy_is_http; // true when connection was established via http proxy.
       bool may_show_password;
       bool can_do_pasv;
@@ -173,6 +174,7 @@ class Ftp : public NetAccess
       void SendCRNL();
       void SendEncoded(const char *url);
       void SendCmd(const char *cmd);
+      void SendTyped(const char *cmd);
       void SendCmd2(const char *cmd,const char *f,const char *u=0,const char *home=0);
       void SendCmd2(const char *cmd,int v);
       void SendCmdF(const char *fmt,...) PRINTF_LIKE(2,3);
@@ -339,6 +341,7 @@ private:
    int	FlushSendQueue(bool all=false);
    void	SendArrayInfoRequests();
    void	SendSiteIdle();
+   bool	LoginHasLineBreak();
    void	SendAcct();
    void	SendSiteGroup();
    void	SendSiteCommands();

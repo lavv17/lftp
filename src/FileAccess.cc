@@ -36,6 +36,7 @@
 #include "DummyProto.h"
 #include "netrc.h"
 #include "ArgV.h"
+#include "buffer.h"
 #include "ConnectionSlot.h"
 #include "SignalHook.h"
 #include "FileGlob.h"
@@ -549,6 +550,59 @@ void FileAccess::Chmod(const char *file,int m)
 {
    chmod_mode=m;
    Open(file,CHANGE_MODE);
+}
+
+bool FileAccess::HasLineBreak(const char *s,const char *charset,const char *breaks)
+{
+   if(!s)
+      return false;
+   if(s[strcspn(s,breaks)])
+      return true;
+   if(!charset || !*charset)
+      return false;
+   // Some charsets make a CR or LF byte out of other characters (U+25D9 is sent
+   // as a LF in CP922): look at what would go out.
+   DirectedBuffer sent(DirectedBuffer::PUT);
+   sent.SetTranslation(charset,false);
+   sent.PutTranslated(s);
+   const char *b;
+   int len;
+   sent.Get(&b,&len);
+   for( ; len>0; b++,len--)
+      if(*b && strchr(breaks,*b))
+	 return true;
+   return false;
+}
+
+bool FileAccess::URLPathHasLineBreak(const char *u)
+{
+   if(!u)
+      return false;
+   for(u=url::path_ptr(u); *u; u++)
+   {
+      if(*u=='\r' || *u=='\n')
+	 return true;
+      if(u[0]=='%' && u[1]=='0' && u[2] && strchr("aAdD",u[2]))
+	 return true;
+   }
+   return false;
+}
+
+bool FileAccess::RefuseLineBreaks(const char *charset,bool bad_other)
+{
+   bool bad=bad_other;
+   // what the user typed after "quote" or "site" is sent as typed
+   if(mode!=QUOTE_CMD)
+      bad=bad || HasLineBreak(file,charset) || HasLineBreak(file1,charset)
+	 || URLPathHasLineBreak(file_url);
+   // "cd" does not start from the working directory: it can leave a bad one
+   if(mode!=CHANGE_DIR && mode!=CONNECT_VERIFY)
+      bad=bad || HasLineBreak(cwd,charset) || URLPathHasLineBreak(cwd.url);
+   // The text must not hold the name, which can be a password here. FATAL: the
+   // operation is over, and SetError() appends nothing.
+   if(bad)
+      SetError(FATAL,_("name contains a line break"));
+   return bad;
 }
 
 void FileAccess::SetError(int ec,const char *e)
