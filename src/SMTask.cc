@@ -215,16 +215,11 @@ int SMTask::ScheduleThis()
 int SMTask::ScheduleNew()
 {
    int res=STALL;
-   xlist_for_each_safe(SMTask,new_tasks,node,task,next)
+   while(SMTask *task=new_tasks.first_obj())
    {
       task->new_tasks_node.remove();
       ready_tasks.add(task->ready_tasks_node);
-      SMTask *next_task=next->get_obj();
-      if(next_task)  // protect next from deleting
-	 next_task->IncRefCount();
       res|=task->ScheduleThis();
-      if(next_task)
-	 next_task->DecRefCount();
    }
    return res;
 }
