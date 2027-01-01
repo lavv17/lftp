@@ -1,3 +1,44 @@
+Version 4.9.4 - 2027-01-XX
+
+* lftp: new option "-f -" to read commands from stdin.
+* get/put: fixed -P option, it did not accept an argument.
+* get -c: fixed damaged files when an http server omits the total size.
+* put: fixed false "file size increased during transfer" error.
+* put: fixed retry counting.
+* pget: new option --priority-ends to get the first and last pieces first.
+* mirror: use xfer:destination-directory as the default target directory.
+* color: respect NO_COLOR environment variable.
+* netrc: accept long passwords; don't show passwords in debug output.
+* fish: reject file names with slashes in remote listings (security).
+* ftp: warn when TLS fails and the connection continues without encryption.
+* ftp: fixed dates in Windows listings (noon, midnight, four digit years).
+* ftp: fixed OS/2 listings.
+* ftp: fixed a wrong year for January 1st on New Year's Eve.
+* ftp: fixed buffer overflows in cd and in netkey authentication (security).
+* ftps: close TLS connections properly, the end of an upload could be lost.
+* ftps: ftp:ssl-shutdown-timeout setting works now.
+* http: fixed loss of files with long names in html indexes.
+* http: honour Retry-After header in 429 replies.
+* http: use another Digest challenge if the algorithm is not supported.
+* http: report invalid chunk sizes as an error.
+* http: fixed quoted URL in meta refresh tags.
+* sftp: new setting sftp:skip-fsetstat.
+* sftp: changed the default of sftp:max-packets-in-flight to 64 (faster).
+* ssl: ssl:priority supports TLS1.3 with openssl.
+* ssl: report problems with ssl:cert-file and ssl:key-file (openssl); load
+  the whole certificate chain.
+* ssl: compare host names in certificates case-insensitively (openssl).
+* ssl: load CA certificates when ftp:ssl-data-use-keys is false (gnutls).
+* torrent: don't allow files outside of the target directory (security).
+* ftp, http, sftp, torrent: fixed core dumps and invalid memory access on
+  malformed data from servers and peers (security).
+* fixed connecting when the locale charset is not known to iconv, e.g. in
+  C locale on macOS.
+* fixed a core dump on exit.
+* fixed memory leaks.
+* fixed build with openssl 4 and on Solaris.
+* configure: use pkg-config to find readline and zlib.
+
 Version 4.9.3 - 2024-11-08
 
 * fixed sftp out-of-order problem.
