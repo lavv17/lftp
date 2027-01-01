@@ -32,8 +32,10 @@ protected:
    JobRef<OutputJob> output;
    bool ascii;
    bool auto_ascii;
+   bool output_ended;	      // the end of the data has been sent to `output'
 
    void	NextFile();
+   void	EndOutput();
 
 public:
    int Do();

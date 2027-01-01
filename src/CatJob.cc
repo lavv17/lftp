@@ -48,7 +48,26 @@ int   CatJob::Do()
       m=MOVED;
    }
 
-   return m||super::Do();
+   if(super::Do()==MOVED)
+      m=MOVED;
+
+   // With cmd:fail-exit NextFile() is not called after an error.
+   if(done && !output_ended)
+   {
+      EndOutput();
+      m=MOVED;
+   }
+
+   return m;
+}
+
+// The output is done only after it has been told that the data has ended.
+void CatJob::EndOutput()
+{
+   if(output_ended)
+      return;
+   output_ended=true;
+   output->PutEOF();
 }
 
 void CatJob::NextFile()
@@ -58,7 +77,7 @@ void CatJob::NextFile()
    if(src==0)
    {
       SetCopier(0,0);
-      output->PutEOF();
+      EndOutput();
       return;
    }
 
@@ -85,6 +104,7 @@ CatJob::CatJob(FileAccess *new_session,OutputJob *_output,ArgV *new_args)
    output->SetParentFg(this);
    ascii=false;
    auto_ascii=true;
+   output_ended=false;
 
    output->DontRedisplayStatusbar();
 
