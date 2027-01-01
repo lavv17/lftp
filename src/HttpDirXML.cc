@@ -39,9 +39,12 @@ struct xml_context
    void process_chardata();
 
    void set_base_dir(const char *d) {
+      // the same form as process_chardata gives an href, so that the directory
+      // itself is recognized ("" for the root, "~name" for "/~name")
       base_dir.set(d);
-      if(base_dir.length()>1)
-	 base_dir.chomp('/');
+      base_dir.chomp('/');
+      if(base_dir.begins_with("/~"))
+	 base_dir.set_substr(0,1,"",0);
    }
    const xstring_c& top(int i=0) const {
       return stack.count()>i ? stack[stack.count()-i-1] : xstring_c::null;
@@ -126,7 +129,7 @@ void xml_context::process_chardata()
 	 fi->SetMode(0644);
       }
       if(s.begins_with("/~"))
-	 s.set_substr(0,1,0,0);
+	 s.set_substr(0,1,"",0);
       fi->SetName(base_dir.eq(s) && is_directory ? "." : basename_ptr(s));
    }
    else if(in("DAV:getcontentlength"))

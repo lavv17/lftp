@@ -844,7 +844,7 @@ static int parse_html(const char *buf,int buf_len,bool eof,const Ref<Buffer>& li
       return tag_len;
 
    if(link_target[0]=='/' && link_target[1]=='~')
-      link_target.set_substr(0,1,0,0);
+      link_target.set_substr(0,1,"",0);
 
    bool base_href_applied=false;
 
@@ -893,7 +893,7 @@ parse_url_again:
    if(link_target[0]=='/' && link_target[1]=='/' && hftp)
    {
       // workaround for apache proxy.
-      link_target.set_substr(0,1,0,0);
+      link_target.set_substr(0,1,"",0);
    }
 
    file_info info;
@@ -917,17 +917,17 @@ parse_url_again:
 	 if(link_target.length()>1)
 	 {
 	    // strip leading slash
-	    link_target.set_substr(0,1,0,0);
+	    link_target.set_substr(0,1,"",0);
 	 }
       }
       else if(p_len>0 && !strncmp(link_target,p_path,p_len))
       {
 	 if(link_target[p_len]=='/')
-	    link_target.set_substr(0,p_len+1,0,0);
+	    link_target.set_substr(0,p_len+1,"",0);
 	 else if(link_target[p_len]==0)
 	    link_target.set(".");
 	 if(link_target[0]=='.' && link_target[1]=='/')
-	    link_target.set_substr(0,2,0,0);
+	    link_target.set_substr(0,2,"",0);
       }
       else
       {
