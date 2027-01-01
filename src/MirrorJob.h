@@ -162,6 +162,10 @@ private:
    FILE *script;
    bool script_only;
    bool script_needs_closing;
+   int script_error_count;	// lines left out; counted by the root mirror
+   void ScriptLine(const char *line);
+   bool ScriptIsOn(FILE *f) const;
+   void eprintf(const char *fmt,...) PRINTF_LIKE(2,3);
    bool use_cache;
    bool remove_source_files;
    bool remove_source_dirs;
@@ -244,7 +248,9 @@ public:
    xstring& FormatStatus(xstring&,int v,const char *);
    xstring& FormatShortStatus(xstring&);
    void	 SayFinal() { PrintStatus(0,""); }
-   int	 ExitCode() { return stats.error_count!=0; }
+   // script_error_count is apart from stats.error_count, so that it does not
+   // stop the transfers (--max-errors, --loop).
+   int	 ExitCode() { return stats.error_count!=0 || script_error_count!=0; }
 
    void	 SetExclude(PatternSet *x) { my_exclude=x; exclude=my_exclude; }
    void	 SetExclude(const PatternSet *x) { exclude=x; }
