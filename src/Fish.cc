@@ -684,7 +684,7 @@ int Fish::HandleReplies()
       }
       else if(message && message[0]!='#')
       {
-	 FileInfo *fi=FileInfo::parse_ls_line(message,"GMT");
+	 Ref<FileInfo> fi(FileInfo::parse_ls_line(message,"GMT"));
 	 if(!fi || !strncmp(message,"ls: ",4))
 	 {
 	    SetError(NO_FILE,message);
