@@ -207,9 +207,17 @@ GlobURL::GlobURL(const FileAccessRef& s,const char *p,type_select t)
 }
 GlobURL::~GlobURL() {}
 
-FileSet *GlobURL::GetResult()
+FileSet *GlobURL::GetResult(bool mark_url_names)
 {
    FileSet &list=*glob->GetResult();
+   // With wildcards, the names are from a listing, and the caller must not read
+   // them as URLs. Without, the only name is the text of the user.
+   if(mark_url_names && session==orig_session
+   && Glob::HasWildcards(glob->GetPattern()))
+   {
+      for(int i=0; list[i]; i++)
+	 list[i]->SetName(non_url_name(list[i]->name));
+   }
    if(list.count()==0 && !nullglob)
       list.Add(new FileInfo(glob->GetPattern()));
    if(session==orig_session)

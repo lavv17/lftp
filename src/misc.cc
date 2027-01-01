@@ -109,6 +109,15 @@ const char *url_file(const char *url,const char *file)
    return u.CombineTo(buf);
 }
 
+const char *non_url_name(const char *name)
+{
+   // path_index knows the URL forms of ParsedURL, but does not expand a
+   // bookmark or slot. Expanding some bookmarks never ends.
+   if(!name || !url::path_index(name))
+      return name;
+   return xstring::cat("./",name,NULL);
+}
+
 const char *output_file_name(const char *src,const char *dst,bool dst_local,
 			     const char *dst_base,bool make_dirs)
 {
@@ -155,7 +164,10 @@ const char *output_file_name(const char *src,const char *dst,bool dst_local,
       while(*base=='/')
 	 base++;
    }
-   return url_file(dst?dst:dst_base,base);
+   const char *dir=dst?dst:dst_base;
+   if(!dir || !dir[0])
+      base=non_url_name(base);	// there is no directory to prevent a URL
+   return url_file(dir,base);
 }
 
 const char *basename_ptr(const char *s)
