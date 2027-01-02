@@ -976,6 +976,7 @@ lftp_ssl_openssl::~lftp_ssl_openssl()
 {
    SSL_free(ssl);
    ssl=0;
+   global_deinit();
 }
 
 bool lftp_ssl_openssl::check_fatal(int res)
